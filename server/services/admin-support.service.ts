@@ -13,7 +13,6 @@
 import { db } from '../db';
 import { supportChats, supportMessages, users, adminUsers } from '@shared/schema';
 import { eq, and, desc, sql, or, isNull, inArray } from 'drizzle-orm';
-import { getTelegramBot } from '../telegram/bot';
 import { logError, logInfo } from '../lib/logger';
 import type { InsertSupportChat, InsertSupportMessage } from '@shared/schema';
 
@@ -320,30 +319,6 @@ export async function sendSupportMessage(
         updatedAt: new Date(),
       })
       .where(eq(supportChats.id, chatId));
-
-    // Отправляем уведомление пользователю через Telegram
-    const [user] = await db
-      .select({ telegramId: users.telegramId })
-      .from(users)
-      .where(eq(users.id, chat.userId))
-      .limit(1);
-
-    if (user?.telegramId) {
-      const bot = getTelegramBot();
-      if (bot) {
-        try {
-          const notificationMessage = `💬 *Новое сообщение от поддержки*\n\n${message}`;
-          await bot.sendMessage(user.telegramId, notificationMessage, {
-            parse_mode: 'Markdown',
-          });
-        } catch (error) {
-          logError('Failed to send Telegram notification', error as Error, {
-            chatId,
-            userId: chat.userId,
-          });
-        }
-      }
-    }
 
     logInfo('Support message sent', { chatId, adminId, messageId: newMessage.id });
     return newMessage;

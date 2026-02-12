@@ -19,19 +19,19 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { requireAdmin, AdminRequest } from '../../middleware/admin-auth.middleware';
+import { requireAdmin, AdminRequest } from '../middleware/admin-auth.middleware';
 import {
   getUsersList,
   getUserDetails,
   getUserTransactions,
   getUserTimeline,
-} from '../../services/admin-users.service';
-import { logAdminAction } from '../../services/admin-audit-log.service';
-import { userRepository } from '../../repositories/user.repository';
-import { grantMessages } from '../../services/credits.service';
-import { getErrorMessage } from '../../lib/errors';
-import { getAdminT } from '../../lib/admin-i18n';
-import { AdminAuditAction, AdminAuditEntityType } from '../../lib/admin-audit-constants';
+} from '../services/admin-users.service';
+import { logAdminAction } from '../services/admin-audit-log.service';
+import { userRepository } from '../repositories/user.repository';
+import { grantMessages } from '../services/credits.service';
+import { getErrorMessage } from '../lib/errors';
+import { getAdminT } from '../lib/admin-i18n';
+import { AdminAuditAction, AdminAuditEntityType } from '../lib/admin-audit-constants';
 import { z } from 'zod';
 import type { InsertUser } from '@shared/schema';
 import bcrypt from 'bcryptjs';
@@ -39,8 +39,59 @@ import bcrypt from 'bcryptjs';
 const router = Router();
 
 /**
+ * GET /api/users/export
+ *
+ * Экспорт списка пользователей в CSV.
+ *
+ * Для джуна: Этот эндпоинт формирует CSV-файл со всеми пользователями
+ * и отдаёт его как скачиваемый файл. Content-Type: text/csv.
+ *
+ * Response: CSV-файл (скачивается браузером)
+ */
+router.get('/export', requireAdmin, async (req: AdminRequest, res: Response) => {
+  try {
+    const { db } = await import('../db');
+    const { sql } = await import('drizzle-orm');
+
+    const result = await db.execute(sql`
+      SELECT id, email, name, telegram_id, telegram_username, created_at
+      FROM users
+      ORDER BY id
+    `);
+
+    const rows = result.rows || [];
+    const today = new Date().toISOString().slice(0, 10);
+
+    // Формируем CSV
+    const header = 'id,email,name,telegram_id,telegram_username,created_at';
+    const csvRows = rows.map((row: any) => {
+      const escape = (v: any) => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        // Экранируем кавычки и оборачиваем если есть запятые/кавычки/переносы
+        if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+          return `"${s.replace(/"/g, '""')}"`;
+        }
+        return s;
+      };
+      return [row.id, row.email, row.name, row.telegram_id, row.telegram_username, row.created_at]
+        .map(escape)
+        .join(',');
+    });
+
+    const csv = [header, ...csvRows].join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="users-${today}.csv"`);
+    res.send(csv);
+  } catch (error) {
+    res.status(500).json({ error: getErrorMessage(error) });
+  }
+});
+
+/**
  * GET /api/admin/users
- * 
+ *
  * Получает список пользователей с фильтрами и пагинацией
  * 
  * Query params:
@@ -106,15 +157,12 @@ router.get('/', requireAdmin, async (req: AdminRequest, res: Response) => {
 router.get('/:id', requireAdmin, async (req: AdminRequest, res: Response) => {
   try {
     const userId = parseInt(req.params.id);
-    console.error('[DEBUG] GET /api/admin/users/:id - entry', { userId, rawId: req.params.id });
     if (isNaN(userId)) {
       const t = getAdminT(req);
       return res.status(400).json({ error: t('admin.errors.validation_failed') });
     }
 
-    console.error('[DEBUG] Before getUserDetails call', { userId });
     const userDetails = await getUserDetails(userId);
-    console.error('[DEBUG] After getUserDetails call', { userId, hasDetails: !!userDetails });
     if (!userDetails) {
       const t = getAdminT(req);
       return res.status(404).json({ error: t('admin.errors.user_not_found') });
@@ -122,7 +170,6 @@ router.get('/:id', requireAdmin, async (req: AdminRequest, res: Response) => {
 
     // Убеждаемся что credits всегда присутствует
     if (!userDetails.credits || typeof userDetails.credits !== 'object') {
-      console.error('[DEBUG] WARNING: userDetails.credits is missing or invalid, adding defaults');
       userDetails.credits = {
         totalGranted: 0,
         totalUsed: 0,
@@ -130,25 +177,8 @@ router.get('/:id', requireAdmin, async (req: AdminRequest, res: Response) => {
       };
     }
 
-    // Логируем что именно отправляем
-    console.error('[DEBUG] Sending userDetails to client:', {
-      hasCredits: !!userDetails.credits,
-      creditsKeys: userDetails.credits ? Object.keys(userDetails.credits) : [],
-      creditsValue: JSON.stringify(userDetails.credits),
-      allKeys: Object.keys(userDetails),
-    });
-
-    // Явно сериализуем для проверки
-    const jsonString = JSON.stringify(userDetails);
-    const parsed = JSON.parse(jsonString);
-    console.error('[DEBUG] After JSON serialization - hasCredits:', !!parsed.credits, 'creditsValue:', parsed.credits);
-
     res.json(userDetails);
   } catch (error) {
-    console.error('[DEBUG] Error in GET /api/admin/users/:id', { 
-      errorMessage: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack?.substring(0, 500) : undefined 
-    });
     res.status(500).json({ error: getErrorMessage(error) });
   }
 });
@@ -341,30 +371,21 @@ router.post('/:id/grant-credits', requireAdmin, async (req: AdminRequest, res: R
 
     // Начисляем кредиты
     const reason = `Admin granted ${amount} credits (Admin ID: ${req.admin?.id})`;
-    console.error('[DEBUG] POST /grant-credits - Before grantMessages', { userId, amount });
     await grantMessages(userId, amount, reason);
-    console.error('[DEBUG] POST /grant-credits - After grantMessages', { userId, amount });
 
     // Небольшая задержка чтобы убедиться что транзакция завершилась
     await new Promise(resolve => setTimeout(resolve, 100));
 
     // Проверяем что кредиты действительно сохранились
-    const { getCreditBalance } = await import('../../services/credits.service');
+    const { getCreditBalance } = await import('../services/credits.service');
     let balanceAfter;
     try {
       balanceAfter = await getCreditBalance(userId);
-      console.error('[DEBUG] POST /grant-credits - Balance after grant:', JSON.stringify(balanceAfter));
-      
+
       if (!balanceAfter || typeof balanceAfter !== 'object') {
-        console.error('[DEBUG] POST /grant-credits - ERROR: Invalid balanceAfter:', balanceAfter);
         balanceAfter = { messagesRemaining: 0, totalGranted: 0, totalUsed: 0 };
       }
-      
-      if (balanceAfter.messagesRemaining === 0 && amount > 0) {
-        console.error('[DEBUG] POST /grant-credits - WARNING: Credits were granted but balance is 0!');
-      }
     } catch (error) {
-      console.error('[DEBUG] POST /grant-credits - ERROR getting balance after grant:', error);
       balanceAfter = { messagesRemaining: 0, totalGranted: 0, totalUsed: 0 };
     }
 
@@ -474,6 +495,223 @@ router.post('/:id/unblock', requireAdmin, async (req: AdminRequest, res: Respons
     });
 
     res.json({ success: true, message: 'User unblocked successfully', user: updatedUser });
+  } catch (error) {
+    res.status(500).json({ error: getErrorMessage(error) });
+  }
+});
+
+/**
+ * PATCH /api/users/:id/plan
+ *
+ * Изменяет план (tier) пользователя.
+ *
+ * Для джуна: Админ может менять тарифный план пользователя.
+ * Допустимые значения: free, basic, pro, mega, myself.
+ * Старый и новый план логируются в audit log.
+ *
+ * Body: { plan: string }
+ * Response: { success: true, oldPlan: string, newPlan: string }
+ */
+router.patch('/:id/plan', requireAdmin, async (req: AdminRequest, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    if (isNaN(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+
+    const planSchema = z.object({
+      plan: z.enum(['free', 'basic', 'pro', 'mega', 'myself']),
+    });
+
+    const validationResult = planSchema.safeParse(req.body);
+    if (!validationResult.success) {
+      return res.status(400).json({
+        error: 'Invalid plan',
+        details: validationResult.error.errors,
+      });
+    }
+
+    const { plan } = validationResult.data;
+
+    // Получаем текущий план
+    const { db } = await import('../db');
+    const { sql } = await import('drizzle-orm');
+
+    const currentResult = await db.execute(
+      sql`SELECT tier FROM users WHERE id = ${userId}`
+    );
+    if (!currentResult.rows?.length) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const oldPlan = String(currentResult.rows[0].tier);
+
+    // Обновляем план
+    await db.execute(
+      sql`UPDATE users SET tier = ${plan} WHERE id = ${userId}`
+    );
+
+    // Логируем
+    await logAdminAction({
+      adminId: req.admin?.id,
+      action: AdminAuditAction.USER_UPDATE,
+      entityType: AdminAuditEntityType.USER,
+      entityId: userId.toString(),
+      changes: { oldPlan, newPlan: plan },
+      req,
+    });
+
+    res.json({ success: true, oldPlan, newPlan: plan });
+  } catch (error) {
+    res.status(500).json({ error: getErrorMessage(error) });
+  }
+});
+
+/**
+ * POST /api/users/:id/send-telegram
+ *
+ * Отправляет Telegram-сообщение пользователю.
+ *
+ * Для джуна: Отправляет сообщение через прод-сервер (admin-bridge).
+ * Работает только если у пользователя есть telegram_id и
+ * настроены PROD_SERVER_URL и PROD_API_SECRET.
+ *
+ * Body: { message: string }
+ * Response: { success: true } или ошибка
+ */
+router.post('/:id/send-telegram', requireAdmin, async (req: AdminRequest, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    if (isNaN(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+
+    // Валидация тела запроса
+    const messageSchema = z.object({
+      message: z.string().min(1, 'Message is required').max(4096, 'Message too long'),
+    });
+
+    const validationResult = messageSchema.safeParse(req.body);
+    if (!validationResult.success) {
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validationResult.error.errors,
+      });
+    }
+
+    const { message } = validationResult.data;
+
+    // Проверяем настройки прод-сервера
+    const prodServerUrl = process.env.PROD_SERVER_URL;
+    const prodApiSecret = process.env.PROD_API_SECRET;
+    if (!prodServerUrl || !prodApiSecret) {
+      return res.status(503).json({
+        error: 'PROD_SERVER_URL и PROD_API_SECRET не настроены. Telegram-сообщения недоступны.',
+      });
+    }
+
+    // Получаем пользователя для проверки
+    const user = await userRepository.getUserById(userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (!user.telegramId) {
+      return res.status(400).json({
+        error: 'У пользователя нет привязанного Telegram аккаунта.',
+      });
+    }
+
+    // Отправляем сообщение через прод-сервер
+    const response = await fetch(`${prodServerUrl}/api/admin-bridge/send-message`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-API-Secret': prodApiSecret,
+      },
+      body: JSON.stringify({ userId, message }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({ error: data.error || 'Failed to send message' });
+    }
+
+    // Логируем действие
+    await logAdminAction({
+      adminId: req.admin?.id,
+      action: 'user.send_telegram',
+      entityType: AdminAuditEntityType.USER,
+      entityId: userId.toString(),
+      changes: { message: message.substring(0, 200) },
+      req,
+    });
+
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: getErrorMessage(error) });
+  }
+});
+
+/**
+ * PATCH /api/users/:id/notes
+ *
+ * Сохраняет админские заметки о пользователе.
+ *
+ * Для джуна: Админ может писать заметки к пользователю (например,
+ * "VIP-клиент, не блокировать"). Заметки хранятся в поле admin_notes таблицы users.
+ *
+ * Body: { notes: string }
+ * Response: { success: true, notes: string }
+ */
+router.patch('/:id/notes', requireAdmin, async (req: AdminRequest, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    if (isNaN(userId)) {
+      const t = getAdminT(req);
+      return res.status(400).json({ error: t('admin.errors.validation_failed') });
+    }
+
+    // Валидация
+    const notesSchema = z.object({
+      notes: z.string().max(5000),
+    });
+
+    const validationResult = notesSchema.safeParse(req.body);
+    if (!validationResult.success) {
+      const t = getAdminT(req);
+      return res.status(400).json({
+        error: t('admin.errors.validation_failed'),
+        details: validationResult.error.errors,
+      });
+    }
+
+    const { notes } = validationResult.data;
+
+    // Проверяем что пользователь существует
+    const user = await userRepository.getUserById(userId);
+    if (!user) {
+      const t = getAdminT(req);
+      return res.status(404).json({ error: t('admin.errors.user_not_found') });
+    }
+
+    // Обновляем заметки через raw SQL (колонка admin_notes)
+    const { db } = await import('../db');
+    const { sql } = await import('drizzle-orm');
+    await db.execute(sql`UPDATE users SET admin_notes = ${notes} WHERE id = ${userId}`);
+
+    // Логируем действие
+    await logAdminAction({
+      adminId: req.admin?.id,
+      action: AdminAuditAction.USER_NOTES_UPDATE,
+      entityType: AdminAuditEntityType.USER,
+      entityId: userId.toString(),
+      changes: { notes },
+      req,
+    });
+
+    res.json({ success: true, notes });
   } catch (error) {
     res.status(500).json({ error: getErrorMessage(error) });
   }

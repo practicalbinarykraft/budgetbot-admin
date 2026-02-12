@@ -1,7 +1,7 @@
 /**
  * Admin Support Page
  *
- * Chat with users via Telegram bot
+ * Ticket-based support chat with users
  * Junior-Friendly: Simple chat interface
  */
 
@@ -238,11 +238,6 @@ export default function AdminSupportPage() {
                     {selectedChat.userEmail || selectedChat.user?.email ? (
                       <div className="text-sm text-gray-500">{selectedChat.userEmail || selectedChat.user?.email}</div>
                     ) : null}
-                    {selectedChat.userTelegram && (
-                      <div className="text-xs text-gray-400">
-                        Telegram: @{selectedChat.userTelegram.username || selectedChat.userTelegram}
-                      </div>
-                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     {getStatusBadge(selectedChat.status || 'open')}

@@ -17,7 +17,6 @@
 import { db } from '../db';
 import { metrics } from '../lib/metrics';
 import { isRedisAvailable, cache } from '../lib/redis';
-import { getTelegramBot } from '../telegram/bot';
 import os from 'os';
 import { sql } from 'drizzle-orm';
 import { logError } from '../lib/logger';
@@ -152,33 +151,30 @@ async function checkDatabaseHealth(): Promise<SystemHealth['database']> {
 }
 
 /**
- * Проверить статус Telegram бота
+ * Проверить статус Telegram (через прод-сервер)
+ *
+ * Для джуна: Админка больше не использует Telegram напрямую.
+ * Telegram-сообщения отправляются через прод-сервер (admin-bridge).
  */
 async function checkTelegramStatus(): Promise<SystemHealth['external']['telegram']> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  
-  if (!botToken) {
+  const prodServerUrl = process.env.PROD_SERVER_URL;
+
+  if (!prodServerUrl) {
     return { status: 'not_configured' };
   }
 
   try {
-    const bot = getTelegramBot();
-    
-    if (!bot) {
-      return { status: 'unhealthy' };
-    }
-
-    // Проверяем подключение через getMe (быстрый запрос)
     const startTime = Date.now();
-    await bot.getMe();
+    const response = await fetch(`${prodServerUrl}/api/health`, { signal: AbortSignal.timeout(5000) });
     const latency = Date.now() - startTime;
 
-    return {
-      status: 'healthy',
-      latency,
-    };
+    if (response.ok) {
+      return { status: 'healthy', latency };
+    }
+
+    return { status: 'unhealthy' };
   } catch (error) {
-    logError('Telegram health check failed', error as Error);
+    logError('Prod server health check failed', error as Error);
     return {
       status: 'unhealthy',
     };
@@ -333,7 +329,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       uptimePercent,
       avgResponseTime: apiTimings.avg,
       errorRate: Math.round(errorRate * 100) / 100, // Округляем до 2 знаков
-      requests24h: totalRequests, // TODO: Реализовать реальный подсчет за 24 часа
+      requests24h: totalRequests, // In-memory counter — сбрасывается при рестарте сервера
     },
     database,
     external: {
@@ -351,7 +347,8 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       },
       cpu: {
         loadAvg: os.loadavg().map(n => Math.round(n * 100) / 100),
-        usagePercent: undefined, // TODO: Реализовать расчет CPU usage
+        // CPU usage % = load average (1 min) / число ядер * 100
+        usagePercent: Math.round((os.loadavg()[0] / os.cpus().length) * 10000) / 100,
       },
     },
     timestamp: new Date().toISOString(),

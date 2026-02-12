@@ -58,10 +58,16 @@ const envSchema = z.object({
     )
     .describe('Encryption key for API keys (generate with: openssl rand -base64 32)'),
 
-  // ===== Telegram Bot (Optional) =====
-  TELEGRAM_BOT_TOKEN: z.string()
+  // ===== Prod Server Bridge (Optional) =====
+  PROD_SERVER_URL: z.string()
+    .url()
     .optional()
-    .describe('Telegram bot token (optional, for Telegram integration)'),
+    .describe('Prod server URL for Telegram bridge (e.g., http://5.129.230.171:5000)'),
+
+  PROD_API_SECRET: z.string()
+    .min(16, 'PROD_API_SECRET must be at least 16 characters')
+    .optional()
+    .describe('Shared secret for admin-bridge API authentication'),
 
   // ===== Frontend URL (Optional, needed for webhooks) =====
   FRONTEND_URL: z.string()
@@ -119,7 +125,8 @@ export const env = (() => {
     console.log(`   DATABASE_URL: ${parsed.DATABASE_URL.substring(0, 20)}...`);
     console.log(`   SESSION_SECRET: ${'*'.repeat(10)} (${parsed.SESSION_SECRET.length} chars)`);
     console.log(`   ENCRYPTION_KEY: ${'*'.repeat(10)} (${parsed.ENCRYPTION_KEY.length} chars)`);
-    console.log(`   TELEGRAM_BOT_TOKEN: ${parsed.TELEGRAM_BOT_TOKEN ? '✅ Set' : '❌ Not set'}`);
+    console.log(`   PROD_SERVER_URL: ${parsed.PROD_SERVER_URL ? '✅ Set' : '❌ Not set'}`);
+    console.log(`   PROD_API_SECRET: ${parsed.PROD_API_SECRET ? '✅ Set' : '❌ Not set'}`);
     console.log(`   REDIS_URL: ${parsed.REDIS_URL ? '✅ Set' : '❌ Not set'}`);
     console.log(`   SENTRY_DSN: ${parsed.SENTRY_DSN ? '✅ Set' : '❌ Not set'}`);
     console.log(`   SECURE_COOKIES: ${parsed.SECURE_COOKIES ? '✅ Enabled' : '❌ Disabled (HTTP mode)'}`);
@@ -142,7 +149,8 @@ export const env = (() => {
       console.error('   ENCRYPTION_KEY   - Generate with: openssl rand -base64 32');
 
       console.error('\n💡 Optional environment variables:');
-      console.error('   TELEGRAM_BOT_TOKEN - For Telegram bot integration');
+      console.error('   PROD_SERVER_URL    - Prod server URL for Telegram bridge');
+      console.error('   PROD_API_SECRET    - Shared secret for admin-bridge API');
       console.error('   FRONTEND_URL       - For webhooks (e.g., https://your-app.com)');
       console.error('   REDIS_URL          - For caching');
       console.error('   SENTRY_DSN         - For error tracking');
@@ -191,7 +199,7 @@ export const getPoolSize = (): number => {
  * Validate specific features are configured
  */
 export const features = {
-  telegram: !!env.TELEGRAM_BOT_TOKEN,
+  prodBridge: !!env.PROD_SERVER_URL && !!env.PROD_API_SECRET,
   redis: !!env.REDIS_URL,
   sentry: !!env.SENTRY_DSN,
 };
@@ -200,7 +208,7 @@ export const features = {
  * Log feature flags
  */
 console.log('🎚️  Feature Flags:');
-console.log(`   Telegram Bot: ${features.telegram ? '✅ Enabled' : '❌ Disabled'}`);
+console.log(`   Prod Bridge:  ${features.prodBridge ? '✅ Enabled' : '❌ Disabled'}`);
 console.log(`   Redis Cache:  ${features.redis ? '✅ Enabled' : '❌ Disabled'}`);
 console.log(`   Sentry:       ${features.sentry ? '✅ Enabled' : '❌ Disabled'}`);
 console.log('');

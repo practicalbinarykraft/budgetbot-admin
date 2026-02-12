@@ -13,9 +13,11 @@
 import { db } from '../db';
 import { broadcasts, broadcastRecipients, broadcastTemplates, users } from '@shared/schema';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
-import { getTelegramBot } from '../telegram/bot';
 import { logError, logInfo } from '../lib/logger';
 import type { InsertBroadcast, Broadcast, InsertBroadcastRecipient } from '@shared/schema';
+
+const PROD_SERVER_URL = process.env.PROD_SERVER_URL;
+const PROD_API_SECRET = process.env.PROD_API_SECRET;
 
 /**
  * Broadcast Status
@@ -192,109 +194,10 @@ export async function createBroadcast(
 }
 
 /**
- * Определить список получателей рассылки
- * 
- * Для джуна: Определяет кому отправлять рассылку на основе targetSegment или targetUserIds.
- */
-async function getBroadcastRecipients(broadcast: Broadcast): Promise<number[]> {
-  // Если указаны конкретные пользователи
-  if (broadcast.targetUserIds && broadcast.targetUserIds.length > 0) {
-    return broadcast.targetUserIds;
-  }
-
-  // Если указан сегмент
-  if (broadcast.targetSegment) {
-    const now = new Date();
-    const thirtyDaysAgo = new Date(now);
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const sixtyDaysAgo = new Date(now);
-    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
-
-    let query = db.select({ id: users.id }).from(users).$dynamic();
-
-    switch (broadcast.targetSegment) {
-      case 'all':
-        // Все пользователи с Telegram ID
-        query = query.where(sql`${users.telegramId} IS NOT NULL`);
-        break;
-
-      case 'active':
-        // Активные пользователи (транзакция за последние 30 дней)
-        query = query.where(
-          sql`${users.telegramId} IS NOT NULL AND EXISTS (
-            SELECT 1 FROM transactions
-            WHERE transactions.user_id = ${users.id}
-            AND DATE(transactions.date) >= ${thirtyDaysAgo.toISOString().split('T')[0]}
-          )`
-        );
-        break;
-
-      case 'new_users':
-        // Новые пользователи (зарегистрировались за последние 30 дней)
-        query = query.where(
-          sql`${users.telegramId} IS NOT NULL AND ${users.createdAt} >= ${thirtyDaysAgo.toISOString()}`
-        );
-        break;
-
-      case 'at_risk':
-        // В зоне риска (неактивны 30-60 дней)
-        query = query.where(
-          sql`${users.telegramId} IS NOT NULL AND EXISTS (
-            SELECT 1 FROM transactions
-            WHERE transactions.user_id = ${users.id}
-            AND DATE(transactions.date) >= ${sixtyDaysAgo.toISOString().split('T')[0]}
-            AND DATE(transactions.date) < ${thirtyDaysAgo.toISOString().split('T')[0]}
-          )`
-        );
-        break;
-
-      case 'churned':
-        // Неактивные (60+ дней)
-        query = query.where(
-          sql`${users.telegramId} IS NOT NULL AND NOT EXISTS (
-            SELECT 1 FROM transactions
-            WHERE transactions.user_id = ${users.id}
-            AND DATE(transactions.date) >= ${sixtyDaysAgo.toISOString().split('T')[0]}
-          )`
-        );
-        break;
-
-      case 'power_users':
-        // Мощные пользователи (50+ транзакций, активны)
-        query = query.where(
-          sql`${users.telegramId} IS NOT NULL AND EXISTS (
-            SELECT 1 FROM transactions
-            WHERE transactions.user_id = ${users.id}
-            AND DATE(transactions.date) >= ${thirtyDaysAgo.toISOString().split('T')[0]}
-            GROUP BY transactions.user_id
-            HAVING COUNT(*) >= 50
-          )`
-        );
-        break;
-
-      default:
-        // По умолчанию все пользователи с Telegram
-        query = query.where(sql`${users.telegramId} IS NOT NULL`);
-    }
-
-    const recipients = await query;
-    return recipients.map((r) => r.id);
-  }
-
-  // По умолчанию все пользователи с Telegram ID
-  const allUsers = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(sql`${users.telegramId} IS NOT NULL`);
-
-  return allUsers.map((u) => u.id);
-}
-
-/**
  * Отправить рассылку
- * 
- * Для джуна: Отправляет рассылку всем получателям через Telegram бота.
- * Создает записи в broadcast_recipients для отслеживания статуса.
+ *
+ * Для джуна: Отправляет запрос на прод-сервер, который рассылает через Telegram бота.
+ * Админка НЕ использует Telegram Bot API напрямую.
  */
 export async function sendBroadcast(broadcastId: number): Promise<{
   success: boolean;
@@ -302,174 +205,40 @@ export async function sendBroadcast(broadcastId: number): Promise<{
   sentCount: number;
   failedCount: number;
 }> {
+  if (!PROD_SERVER_URL || !PROD_API_SECRET) {
+    throw new Error('PROD_SERVER_URL and PROD_API_SECRET must be configured');
+  }
+
   try {
-    // Получаем рассылку
-    const [broadcast] = await db
-      .select()
-      .from(broadcasts)
-      .where(eq(broadcasts.id, broadcastId))
-      .limit(1);
+    const response = await fetch(`${PROD_SERVER_URL}/api/admin-bridge/broadcasts/${broadcastId}/send`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-API-Secret': PROD_API_SECRET,
+      },
+    });
 
-    if (!broadcast) {
-      throw new Error('Broadcast not found');
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || `Prod server returned ${response.status}`);
     }
 
-    if (broadcast.status === 'sending' || broadcast.status === 'completed') {
-      throw new Error(`Broadcast already ${broadcast.status}`);
-    }
-
-    // Обновляем статус на 'sending'
-    await db
-      .update(broadcasts)
-      .set({
-        status: 'sending',
-        sentAt: new Date(),
-      })
-      .where(eq(broadcasts.id, broadcastId));
-
-    // Определяем получателей
-    const recipientIds = await getBroadcastRecipients(broadcast);
-    const totalRecipients = recipientIds.length;
-
-    if (totalRecipients === 0) {
-      await db
-        .update(broadcasts)
-        .set({
-          status: 'completed',
-          totalRecipients: 0,
-        })
-        .where(eq(broadcasts.id, broadcastId));
-
-      return {
-        success: true,
-        totalRecipients: 0,
-        sentCount: 0,
-        failedCount: 0,
-      };
-    }
-
-    // Получаем Telegram бота
-    const bot = getTelegramBot();
-    if (!bot) {
-      throw new Error('Telegram bot not initialized');
-    }
-
-    // Получаем информацию о пользователях
-    const usersList = await db
-      .select({
-        id: users.id,
-        telegramId: users.telegramId,
-      })
-      .from(users)
-      .where(inArray(users.id, recipientIds));
-
-    // Создаем записи получателей
-    const recipientRecords: InsertBroadcastRecipient[] = usersList.map((user) => ({
-      broadcastId: broadcastId,
-      userId: user.id,
-      status: 'pending',
-    }));
-
-    if (recipientRecords.length > 0) {
-      await db.insert(broadcastRecipients).values(recipientRecords as any);
-    }
-
-    // Отправляем сообщения
-    let sentCount = 0;
-    let failedCount = 0;
-
-    const message = `*${broadcast.title}*\n\n${broadcast.message}`;
-
-    for (const user of usersList) {
-      if (!user.telegramId) {
-        failedCount++;
-        await db
-          .update(broadcastRecipients)
-          .set({
-            status: 'failed',
-            errorMessage: 'No Telegram ID',
-          })
-          .where(
-            and(
-              eq(broadcastRecipients.broadcastId, broadcastId),
-              eq(broadcastRecipients.userId, user.id)
-            )
-          );
-        continue;
-      }
-
-      try {
-        await bot.sendMessage(user.telegramId, message, { parse_mode: 'Markdown' });
-        sentCount++;
-        await db
-          .update(broadcastRecipients)
-          .set({
-            status: 'sent',
-            sentAt: new Date(),
-          })
-          .where(
-            and(
-              eq(broadcastRecipients.broadcastId, broadcastId),
-              eq(broadcastRecipients.userId, user.id)
-            )
-          );
-      } catch (error: any) {
-        failedCount++;
-        logError('Failed to send broadcast message', error as Error, {
-          userId: user.id,
-          broadcastId,
-        });
-        await db
-          .update(broadcastRecipients)
-          .set({
-            status: 'failed',
-            errorMessage: error.message || 'Unknown error',
-          })
-          .where(
-            and(
-              eq(broadcastRecipients.broadcastId, broadcastId),
-              eq(broadcastRecipients.userId, user.id)
-            )
-          );
-      }
-    }
-
-    // Обновляем статус рассылки
-    await db
-      .update(broadcasts)
-      .set({
-        status: 'completed',
-        totalRecipients,
-        sentCount,
-        failedCount,
-      })
-      .where(eq(broadcasts.id, broadcastId));
-
-    logInfo('Broadcast sent', {
+    logInfo('Broadcast sent via prod server', {
       broadcastId,
-      totalRecipients,
-      sentCount,
-      failedCount,
+      totalRecipients: data.totalRecipients,
+      sentCount: data.sentCount,
+      failedCount: data.failedCount,
     });
 
     return {
-      success: true,
-      totalRecipients,
-      sentCount,
-      failedCount,
+      success: data.success,
+      totalRecipients: data.totalRecipients,
+      sentCount: data.sentCount,
+      failedCount: data.failedCount,
     };
   } catch (error) {
-    logError('Failed to send broadcast', error as Error, { broadcastId });
-
-    // Обновляем статус на 'cancelled' при ошибке
-    await db
-      .update(broadcasts)
-      .set({ status: 'cancelled' })
-      .where(eq(broadcasts.id, broadcastId))
-      .catch(() => {
-        // Игнорируем ошибку обновления
-      });
-
+    logError('Failed to send broadcast via prod server', error as Error, { broadcastId });
     throw error;
   }
 }
