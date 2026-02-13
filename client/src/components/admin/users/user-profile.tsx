@@ -108,22 +108,15 @@ export function UserProfile({ user, userId }: UserProfileProps) {
 
   const grantCreditsMutation = useMutation({
     mutationFn: (amount: number) => {
-      const mutationData = { userId, user_id: user.id, amount };
-      console.log('[DEBUG] grantCreditsMutation - Starting mutation:', mutationData);
       return adminApi.grantCredits(user.id, amount);
     },
-    onSuccess: async (data) => {
-      console.log('[DEBUG] grantCreditsMutation - Success:', data);
+    onSuccess: async () => {
       toast({
         title: t('admin.user_profile.credits_granted'),
         description: t('admin.user_profile.credits_granted_description', { amount: creditsAmount }),
       });
-      // Инвалидируем и принудительно перезапрашиваем данные
-      console.log('[DEBUG] grantCreditsMutation - Invalidating queries with key:', adminQueryKeys.userDetail(userId));
       await queryClient.invalidateQueries({ queryKey: adminQueryKeys.userDetail(userId) });
-      console.log('[DEBUG] grantCreditsMutation - Refetching queries');
       await queryClient.refetchQueries({ queryKey: adminQueryKeys.userDetail(userId) });
-      console.log('[DEBUG] grantCreditsMutation - Queries refetched');
       setShowCreditsDialog(false);
       setCreditsAmount(100);
     },
@@ -176,17 +169,40 @@ export function UserProfile({ user, userId }: UserProfileProps) {
   };
 
   const handleSendEmail = () => {
-    toast({
-      title: t('admin.user_profile.coming_soon'),
-      description: t('admin.user_profile.email_feature_coming_soon'),
-    });
+    if (user.email) {
+      window.open(`mailto:${user.email}?subject=BudgetBot Support`, '_blank');
+    }
   };
 
+  // Состояние модалки Telegram
+  const [showTelegramDialog, setShowTelegramDialog] = useState(false);
+  const [telegramMessage, setTelegramMessage] = useState('');
+  const [sendingTelegram, setSendingTelegram] = useState(false);
+
   const handleSendTelegram = () => {
-    toast({
-      title: t('admin.user_profile.coming_soon'),
-      description: t('admin.user_profile.telegram_feature_coming_soon'),
-    });
+    setTelegramMessage('');
+    setShowTelegramDialog(true);
+  };
+
+  const handleSendTelegramConfirm = async () => {
+    if (!telegramMessage.trim()) return;
+    setSendingTelegram(true);
+    try {
+      await adminApi.sendTelegramMessage(user.id, telegramMessage);
+      toast({
+        title: 'Сообщение отправлено',
+        description: 'Telegram-сообщение успешно доставлено',
+      });
+      setShowTelegramDialog(false);
+    } catch (error) {
+      toast({
+        title: 'Ошибка отправки',
+        description: (error as Error).message,
+        variant: 'destructive',
+      });
+    } finally {
+      setSendingTelegram(false);
+    }
   };
 
   const handleEdit = () => {
@@ -226,11 +242,35 @@ export function UserProfile({ user, userId }: UserProfileProps) {
     updateUserMutation.mutate(updateData);
   };
 
+  // Состояние модалки смены плана
+  const [showPlanDialog, setShowPlanDialog] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<string>(user.plan || 'free');
+  const [savingPlan, setSavingPlan] = useState(false);
+
   const handleEditPlan = () => {
-    toast({
-      title: t('admin.user_profile.coming_soon'),
-      description: t('admin.user_profile.edit_plan_coming_soon'),
-    });
+    setSelectedPlan(user.plan || 'free');
+    setShowPlanDialog(true);
+  };
+
+  const handleSavePlan = async () => {
+    setSavingPlan(true);
+    try {
+      await adminApi.updateUserPlan(user.id, selectedPlan);
+      toast({
+        title: 'План изменён',
+        description: `Новый план: ${selectedPlan}`,
+      });
+      await queryClient.invalidateQueries({ queryKey: adminQueryKeys.userDetail(userId) });
+      setShowPlanDialog(false);
+    } catch (error) {
+      toast({
+        title: 'Ошибка',
+        description: (error as Error).message,
+        variant: 'destructive',
+      });
+    } finally {
+      setSavingPlan(false);
+    }
   };
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
@@ -590,9 +630,23 @@ export function UserProfile({ user, userId }: UserProfileProps) {
                 rows={4}
               />
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => {
-                  // TODO: Save notes to API
-                  setIsEditingNotes(false);
+                <Button size="sm" onClick={async () => {
+                  try {
+                    await adminApi.saveUserNotes(user.id, notes);
+                    toast({
+                      title: t('admin.user_profile.notes_saved') || 'Заметка сохранена',
+                      description: t('admin.user_profile.notes_saved_description') || 'Заметка успешно сохранена',
+                    });
+                    // Обновляем данные пользователя
+                    await queryClient.invalidateQueries({ queryKey: adminQueryKeys.userDetail(userId) });
+                    setIsEditingNotes(false);
+                  } catch (error) {
+                    toast({
+                      title: t('admin.user_profile.error') || 'Ошибка',
+                      description: (error as Error).message,
+                      variant: 'destructive',
+                    });
+                  }
                 }}>
                   {t('admin.user_profile.notes_save')}
                 </Button>
@@ -1045,6 +1099,69 @@ export function UserProfile({ user, userId }: UserProfileProps) {
               disabled={updateUserMutation.isPending}
             >
               {updateUserMutation.isPending ? t('admin.common.loading') : t('admin.user_profile.save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Plan Dialog */}
+      <Dialog open={showPlanDialog} onOpenChange={setShowPlanDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Изменить план</DialogTitle>
+            <DialogDescription>Выберите новый тарифный план для пользователя.</DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Label>План</Label>
+            <select
+              className="w-full mt-2 px-3 py-2 border border-gray-300 rounded-md text-sm"
+              value={selectedPlan}
+              onChange={(e) => setSelectedPlan(e.target.value)}
+            >
+              <option value="free">Free</option>
+              <option value="basic">Basic</option>
+              <option value="pro">Pro</option>
+              <option value="mega">Mega</option>
+              <option value="myself">Myself</option>
+            </select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPlanDialog(false)}>Отмена</Button>
+            <Button onClick={handleSavePlan} disabled={savingPlan}>
+              {savingPlan ? 'Сохранение...' : 'Сохранить'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Telegram Dialog */}
+      <Dialog open={showTelegramDialog} onOpenChange={setShowTelegramDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Отправить Telegram-сообщение</DialogTitle>
+            <DialogDescription>
+              Сообщение будет отправлено пользователю {user.name || user.email} через Telegram бота.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Textarea
+              value={telegramMessage}
+              onChange={(e) => setTelegramMessage(e.target.value)}
+              placeholder="Введите сообщение..."
+              rows={4}
+              maxLength={4096}
+            />
+            <p className="text-xs text-gray-400">{telegramMessage.length}/4096</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTelegramDialog(false)}>
+              Отмена
+            </Button>
+            <Button
+              onClick={handleSendTelegramConfirm}
+              disabled={sendingTelegram || !telegramMessage.trim()}
+            >
+              {sendingTelegram ? 'Отправка...' : 'Отправить'}
             </Button>
           </DialogFooter>
         </DialogContent>

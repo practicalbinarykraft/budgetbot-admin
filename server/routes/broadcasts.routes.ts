@@ -19,7 +19,7 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { requireAdmin, AdminRequest } from '../../middleware/admin-auth.middleware';
+import { requireAdmin, AdminRequest } from '../middleware/admin-auth.middleware';
 import {
   getBroadcastsList,
   getBroadcastDetails,
@@ -27,11 +27,11 @@ import {
   sendBroadcast,
   getBroadcastTemplates,
   createBroadcastTemplate,
-} from '../../services/admin-broadcasts.service';
-import { logAdminAction } from '../../services/admin-audit-log.service';
-import { AdminAuditAction, AdminAuditEntityType } from '../../lib/admin-audit-constants';
-import { getErrorMessage } from '../../lib/errors';
-import { getAdminT } from '../../lib/admin-i18n';
+} from '../services/admin-broadcasts.service';
+import { logAdminAction } from '../services/admin-audit-log.service';
+import { AdminAuditAction, AdminAuditEntityType } from '../lib/admin-audit-constants';
+import { getErrorMessage } from '../lib/errors';
+import { getAdminT } from '../lib/admin-i18n';
 import { z } from 'zod';
 
 const router = Router();

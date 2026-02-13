@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, ArrowLeft, ArrowRight } from "lucide-react";
 import { adminApi } from "@/lib/admin/api/admin-api";
+import { ADMIN_API_URL } from "@/lib/admin-config";
 import { adminQueryKeys } from "@/lib/admin/api/admin-query-keys";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -103,7 +104,9 @@ export default function AdminUsersListPage() {
               {t('admin.users.description')}
             </p>
           </div>
-          <Button>{t('admin.users.export_csv')}</Button>
+          <Button onClick={() => {
+            window.open(`${ADMIN_API_URL}/api/users/export`, '_blank');
+          }}>{t('admin.users.export_csv')}</Button>
         </div>
 
         {/* Filters and Search */}

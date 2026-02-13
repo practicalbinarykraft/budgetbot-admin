@@ -3,6 +3,9 @@
  *
  * Shows feature usage and adoption metrics
  * Junior-Friendly: Simple BarChart, clear metrics
+ *
+ * API возвращает: { features: [...], totalUsers: number }
+ * Каждая feature: { feature, usersCount, adoptionRate, totalUsage, avgUsagePerUser }
  */
 
 import {
@@ -13,7 +16,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
   Cell,
 } from "recharts";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,29 +27,54 @@ import { adminQueryKeys } from "@/lib/admin/api/admin-query-keys";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/i18n/context";
 import { useMemo } from "react";
-import type { FeatureAdoption } from "@/lib/admin/mock-data/analytics.mock";
+
+/** Формат одной фичи из реального API */
+interface APIFeature {
+  feature: string;
+  usersCount: number;
+  adoptionRate: number;
+  totalUsage: number;
+  avgUsagePerUser: number;
+}
+
+/** Формат ответа API */
+interface APIFeatureAdoptionResponse {
+  features: APIFeature[];
+  totalUsers: number;
+}
+
+// Цвета для баров
+const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#6366f1'];
 
 export function FeatureAdoptionChart() {
   const { t } = useTranslation();
-  const { data, isLoading, error } = useQuery({
+  const { data: rawData, isLoading, error } = useQuery<APIFeatureAdoptionResponse>({
     queryKey: adminQueryKeys.featureAdoption,
     queryFn: () => adminApi.getFeatureAdoption(),
   });
 
-  // Prepare chart data with useMemo for safety - MUST be before any conditional returns (React hooks rule)
-  const chartData = useMemo(() => {
-    if (!data || !Array.isArray(data)) {
-      console.error('[FeatureAdoptionChart] Invalid data in useMemo:', { data, type: typeof data, isArray: Array.isArray(data) });
-      return [];
+  // Извлекаем массив features из ответа API
+  const features = useMemo(() => {
+    if (!rawData) return [];
+    // API: объект { features: [...], totalUsers }
+    if ('features' in rawData && Array.isArray(rawData.features)) {
+      return rawData.features;
     }
+    // Fallback: если вдруг массив напрямую (моки)
+    if (Array.isArray(rawData)) {
+      return rawData as unknown as APIFeature[];
+    }
+    return [];
+  }, [rawData]);
 
-    return data.map(feature => ({
-      name: feature.feature,
-      adoptionRate: feature.adoptionRate,
-      retentionLift: feature.retentionLift,
-      conversionLift: feature.conversionLift,
+  // Данные для графика
+  const chartData = useMemo(() => {
+    return features.map(f => ({
+      name: f.feature,
+      adoptionRate: Math.round(f.adoptionRate * 10) / 10,
+      avgUsagePerUser: Math.round(f.avgUsagePerUser * 10) / 10,
     }));
-  }, [data]);
+  }, [features]);
 
   if (isLoading) {
     return (
@@ -81,8 +108,7 @@ export function FeatureAdoptionChart() {
     );
   }
 
-  // Validate data
-  if (!data || !Array.isArray(data) || data.length === 0) {
+  if (features.length === 0) {
     return (
       <Card>
         <CardHeaderWithHelp
@@ -124,7 +150,10 @@ export function FeatureAdoptionChart() {
               tickFormatter={(value) => `${value}%`}
             />
             <Tooltip
-              formatter={(value: number) => `${value.toFixed(1)}%`}
+              formatter={(value: number, name: string) => {
+                if (name === 'avgUsagePerUser') return [`${value.toFixed(1)}x`, 'Avg Usage/User'];
+                return [`${value.toFixed(1)}%`, 'Adoption Rate'];
+              }}
               contentStyle={{
                 backgroundColor: 'white',
                 border: '1px solid #e5e7eb',
@@ -132,10 +161,11 @@ export function FeatureAdoptionChart() {
                 padding: '0.5rem',
               }}
             />
-            <Legend />
-            <Bar dataKey="adoptionRate" fill="#3b82f6" name="Adoption Rate" />
-            <Bar dataKey="retentionLift" fill="#10b981" name="Retention Lift" />
-            <Bar dataKey="conversionLift" fill="#f59e0b" name="Conversion Lift" />
+            <Bar dataKey="adoptionRate" fill="#3b82f6" name="Adoption Rate" radius={[4, 4, 0, 0]}>
+              {chartData.map((_, index) => (
+                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              ))}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
 
@@ -143,40 +173,30 @@ export function FeatureAdoptionChart() {
         <div className="mt-6 space-y-4">
           <h3 className="text-sm font-semibold">Feature Details</h3>
           <div className="space-y-3">
-            {Array.isArray(data) && data.map((feature) => (
+            {features.map((feature) => (
               <div key={feature.feature} className="p-4 border rounded-lg">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium">{feature.feature}</h4>
+                  <h4 className="font-medium capitalize">{feature.feature}</h4>
                   <Badge variant="outline">
                     {feature.adoptionRate.toFixed(1)}% adoption
                   </Badge>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div>
-                    <div className="text-gray-600">Total Users</div>
-                    <div className="font-medium">{feature.totalUsers.toLocaleString()}</div>
+                    <div className="text-gray-600">Users</div>
+                    <div className="font-medium">{feature.usersCount.toLocaleString()}</div>
                   </div>
                   <div>
-                    <div className="text-gray-600">Active (30d)</div>
-                    <div className="font-medium">{feature.activeUsers.toLocaleString()}</div>
+                    <div className="text-gray-600">Total Usage</div>
+                    <div className="font-medium">{feature.totalUsage.toLocaleString()}</div>
                   </div>
                   <div>
-                    <div className="text-gray-600">Power Users</div>
-                    <div className="font-medium">{feature.powerUsers}</div>
+                    <div className="text-gray-600">Avg Usage/User</div>
+                    <div className="font-medium">{feature.avgUsagePerUser.toFixed(1)}</div>
                   </div>
                   <div>
-                    <div className="text-gray-600">Avg Usage</div>
-                    <div className="font-medium">{feature.avgUsagePerUser.toFixed(1)}/month</div>
-                  </div>
-                </div>
-                <div className="mt-2 flex gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-600">Retention Lift: </span>
-                    <span className="font-medium text-green-600">+{feature.retentionLift.toFixed(1)}%</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600">Conversion Lift: </span>
-                    <span className="font-medium text-blue-600">+{feature.conversionLift.toFixed(1)}%</span>
+                    <div className="text-gray-600">Adoption</div>
+                    <div className="font-medium">{feature.adoptionRate.toFixed(1)}%</div>
                   </div>
                 </div>
               </div>
@@ -187,4 +207,3 @@ export function FeatureAdoptionChart() {
     </Card>
   );
 }
-

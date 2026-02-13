@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { withAuth } from '../../middleware/auth-utils';
-import { backfillTransactionClassifications } from '../../services/migration/transaction-classification-migration.service';
-import { getErrorMessage } from '../../lib/errors';
+import { withAuth } from '../middleware/auth-utils';
+import { backfillTransactionClassifications } from '../services/migration/transaction-classification-migration.service';
+import { getErrorMessage } from '../lib/errors';
 
 const router = Router();
 

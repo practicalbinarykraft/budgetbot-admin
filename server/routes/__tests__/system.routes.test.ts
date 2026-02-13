@@ -14,10 +14,10 @@ import request from 'supertest';
 import express from 'express';
 import session from 'express-session';
 import systemRouter from '../system.routes';
-import { getSystemHealth } from '../../../services/admin-system-health.service';
+import { getSystemHealth } from '../../services/admin-system-health.service';
 
 // Mock services
-vi.mock('../../../services/admin-system-health.service', () => ({
+vi.mock('../../services/admin-system-health.service', () => ({
   getSystemHealth: vi.fn(),
 }));
 
@@ -29,7 +29,7 @@ const mockAdmin = {
   permissions: [],
 };
 
-vi.mock('../../../middleware/admin-auth.middleware', () => ({
+vi.mock('../../middleware/admin-auth.middleware', () => ({
   requireAdmin: (req: any, res: any, next: any) => {
     req.admin = mockAdmin;
     next();
@@ -37,7 +37,7 @@ vi.mock('../../../middleware/admin-auth.middleware', () => ({
   AdminRequest: {},
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

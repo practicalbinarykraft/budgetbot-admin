@@ -28,15 +28,9 @@ function adaptUserDetailsToMockUser(userDetails: any): MockUser {
   const createdAt = userDetails?.createdAt ? new Date(userDetails.createdAt) : new Date();
   const daysSinceSignup = Math.floor((Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
   
-  console.log('[DEBUG] adaptUserDetailsToMockUser - userDetails.credits:', userDetails?.credits);
-  console.log('[DEBUG] adaptUserDetailsToMockUser - userDetails.credits type:', typeof userDetails?.credits);
-  console.log('[DEBUG] adaptUserDetailsToMockUser - userDetails keys:', userDetails ? Object.keys(userDetails) : 'no userDetails');
-  console.log('[DEBUG] adaptUserDetailsToMockUser - full userDetails:', userDetails);
-  
   // Убеждаемся что credits всегда является объектом
   let creditsData = userDetails?.credits;
   if (!creditsData || typeof creditsData !== 'object') {
-    console.error('[DEBUG] adaptUserDetailsToMockUser - WARNING: credits is missing or invalid, using defaults');
     creditsData = { totalGranted: 0, totalUsed: 0, messagesRemaining: 0 };
   }
   
@@ -45,8 +39,6 @@ function adaptUserDetailsToMockUser(userDetails: any): MockUser {
     used: Number(creditsData.totalUsed) || 0,
     remaining: Number(creditsData.messagesRemaining) || 0,
   };
-  
-  console.log('[DEBUG] adaptUserDetailsToMockUser - adapted credits:', credits);
   
   return {
     id: userDetails.id,
@@ -88,7 +80,7 @@ function adaptUserDetailsToMockUser(userDetails: any): MockUser {
       lastTicketDate: null,
     },
     tags: [],
-    notes: null,
+    notes: userDetails.adminNotes || null,
     paymentHistory: [],
     featureUsage: [],
     abTests: [],

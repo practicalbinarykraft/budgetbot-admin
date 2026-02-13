@@ -14,9 +14,9 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { requireAdmin, AdminRequest } from '../../middleware/admin-auth.middleware';
-import { getSystemHealth } from '../../services/admin-system-health.service';
-import { getErrorMessage } from '../../lib/errors';
+import { requireAdmin, AdminRequest } from '../middleware/admin-auth.middleware';
+import { getSystemHealth } from '../services/admin-system-health.service';
+import { getErrorMessage } from '../lib/errors';
 
 const router = Router();
 

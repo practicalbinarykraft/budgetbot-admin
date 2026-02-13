@@ -1,23 +1,16 @@
 /**
  * MRR Growth Chart Component Tests
- * 
- * Junior-Friendly Guide:
- * =====================
- * Тесты для компонента графика роста MRR
- * 
- * Запуск:
- *   npm test client/src/components/admin/dashboard/__tests__/mrr-growth-chart.test.tsx
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MRRGrowthChart } from '../mrr-growth-chart';
 import { adminApi } from '@/lib/admin/api/admin-api';
 
 vi.mock('@/lib/admin/api/admin-api', () => ({
   adminApi: {
-    getRevenueMetrics: vi.fn(),
+    getHeroMetrics: vi.fn(),
   },
 }));
 
@@ -39,9 +32,9 @@ describe('MRRGrowthChart', () => {
     vi.clearAllMocks();
   });
 
-  it('should render chart title', () => {
-    (adminApi.getRevenueMetrics as any).mockResolvedValue({
-      mrr: { total: 1000 },
+  it('should render chart title', async () => {
+    (adminApi.getHeroMetrics as any).mockResolvedValue({
+      mrr: { total: 5000, trend: [3000, 3500, 4000, 4500, 5000] },
     });
 
     render(
@@ -50,6 +43,8 @@ describe('MRRGrowthChart', () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText('admin.dashboard.mrr_growth')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('admin.dashboard.mrr_growth')).toBeInTheDocument();
+    });
   });
 });

@@ -42,13 +42,13 @@ describe('AdminSidebar', () => {
 
   it('should render navigation items', () => {
     render(<AdminSidebar />);
-    expect(screen.getByText('admin.nav.dashboard')).toBeInTheDocument();
-    expect(screen.getByText('admin.nav.users')).toBeInTheDocument();
-    expect(screen.getByText('admin.nav.analytics')).toBeInTheDocument();
+    expect(screen.getAllByText('admin.nav.dashboard').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('admin.nav.users').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('admin.nav.analytics').length).toBeGreaterThan(0);
   });
 
   it('should render version', () => {
     render(<AdminSidebar />);
-    expect(screen.getByText('admin.layout.version')).toBeInTheDocument();
+    expect(screen.getAllByText(/admin\.layout\.version/).length).toBeGreaterThan(0);
   });
 });

@@ -16,16 +16,11 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { requireAdmin, AdminRequest } from '../../middleware/admin-auth.middleware';
-import { getHeroMetrics, getGrowthMetrics, getRevenueMetrics, getCohortRetention, clearMetricsCache } from '../../services/admin-metrics.service';
-import { getErrorMessage } from '../../lib/errors';
+import { requireAdmin, AdminRequest } from '../middleware/admin-auth.middleware';
+import { getHeroMetrics, getGrowthMetrics, getRevenueMetrics, getCohortRetention, clearMetricsCache } from '../services/admin-metrics.service';
+import { getErrorMessage } from '../lib/errors';
 
 const router = Router();
-
-// Test endpoint without auth to verify router is registered
-router.get('/test', (req, res) => {
-  res.json({ message: 'Metrics router is working!', path: req.path, url: req.url });
-});
 
 /**
  * GET /api/admin/metrics/hero

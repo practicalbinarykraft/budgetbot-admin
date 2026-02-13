@@ -19,10 +19,10 @@ import {
   getChatMessages,
   sendSupportMessage,
   updateChatStatus,
-} from '../../../services/admin-support.service';
+} from '../../services/admin-support.service';
 
 // Mock services
-vi.mock('../../../services/admin-support.service', () => ({
+vi.mock('../../services/admin-support.service', () => ({
   getSupportChatsList: vi.fn(),
   getChatMessages: vi.fn(),
   sendSupportMessage: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock('../../../services/admin-support.service', () => ({
   markMessagesAsRead: vi.fn(),
 }));
 
-vi.mock('../../../services/admin-audit-log.service', () => ({
+vi.mock('../../services/admin-audit-log.service', () => ({
   logAdminAction: vi.fn(),
 }));
 
@@ -42,7 +42,7 @@ const mockAdmin = {
   permissions: [],
 };
 
-vi.mock('../../../middleware/admin-auth.middleware', () => ({
+vi.mock('../../middleware/admin-auth.middleware', () => ({
   requireAdmin: (req: any, res: any, next: any) => {
     req.admin = mockAdmin;
     next();
@@ -50,7 +50,7 @@ vi.mock('../../../middleware/admin-auth.middleware', () => ({
   AdminRequest: {},
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

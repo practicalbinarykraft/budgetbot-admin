@@ -19,30 +19,30 @@ import {
   getUserDetails,
   getUserTransactions,
   getUserTimeline,
-} from '../../../services/admin-users.service';
-import { userRepository } from '../../../repositories/user.repository';
-import { grantMessages } from '../../../services/credits.service';
+} from '../../services/admin-users.service';
+import { userRepository } from '../../repositories/user.repository';
+import { grantMessages } from '../../services/credits.service';
 
 // Mock services
-vi.mock('../../../services/admin-users.service', () => ({
+vi.mock('../../services/admin-users.service', () => ({
   getUsersList: vi.fn(),
   getUserDetails: vi.fn(),
   getUserTransactions: vi.fn(),
   getUserTimeline: vi.fn(),
 }));
 
-vi.mock('../../../repositories/user.repository', () => ({
+vi.mock('../../repositories/user.repository', () => ({
   userRepository: {
     update: vi.fn(),
     findById: vi.fn(),
   },
 }));
 
-vi.mock('../../../services/credits.service', () => ({
+vi.mock('../../services/credits.service', () => ({
   grantMessages: vi.fn(),
 }));
 
-vi.mock('../../../services/admin-audit-log.service', () => ({
+vi.mock('../../services/admin-audit-log.service', () => ({
   logAdminAction: vi.fn(),
 }));
 
@@ -54,7 +54,7 @@ const mockAdmin = {
   permissions: [],
 };
 
-vi.mock('../../../middleware/admin-auth.middleware', () => ({
+vi.mock('../../middleware/admin-auth.middleware', () => ({
   requireAdmin: (req: any, res: any, next: any) => {
     req.admin = mockAdmin;
     next();
@@ -62,7 +62,7 @@ vi.mock('../../../middleware/admin-auth.middleware', () => ({
   AdminRequest: {},
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

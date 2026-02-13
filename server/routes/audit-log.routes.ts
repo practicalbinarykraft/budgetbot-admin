@@ -5,13 +5,63 @@
  */
 
 import { Router, Request, Response } from "express";
-import { requireAdmin, AdminRequest } from "../../middleware/admin-auth.middleware";
-import { getRecentAuditLogs, getUserAuditLogs } from "../../services/audit-log.service";
-import { getAdminT } from "../../lib/admin-i18n";
+import { requireAdmin, AdminRequest } from "../middleware/admin-auth.middleware";
+import { getRecentAuditLogs, getUserAuditLogs } from "../services/audit-log.service";
+import { getAdminT } from "../lib/admin-i18n";
 import { z } from "zod";
-import { BadRequestError } from "../../lib/errors";
+import { BadRequestError } from "../lib/errors";
 
 const router = Router();
+
+/**
+ * GET /api/audit-logs/export
+ *
+ * Экспорт аудит-лога в CSV.
+ *
+ * Для джуна: Формирует CSV-файл с последними 1000 записями аудит-лога.
+ * Файл скачивается браузером.
+ *
+ * Response: CSV-файл
+ */
+router.get("/export", requireAdmin, async (req: AdminRequest, res: Response) => {
+  try {
+    const { db } = await import('../db');
+    const { sql } = await import('drizzle-orm');
+
+    const result = await db.execute(sql`
+      SELECT id, admin_id, action, entity_type, entity_id, ip_address, created_at
+      FROM admin_audit_log
+      ORDER BY created_at DESC
+      LIMIT 1000
+    `);
+
+    const rows = result.rows || [];
+    const today = new Date().toISOString().slice(0, 10);
+
+    const header = 'id,admin_id,action,entity_type,entity_id,ip_address,created_at';
+    const csvRows = rows.map((row: any) => {
+      const escape = (v: any) => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+          return `"${s.replace(/"/g, '""')}"`;
+        }
+        return s;
+      };
+      return [row.id, row.admin_id, row.action, row.entity_type, row.entity_id, row.ip_address, row.created_at]
+        .map(escape)
+        .join(',');
+    });
+
+    const csv = [header, ...csvRows].join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="audit-log-${today}.csv"`);
+    res.send(csv);
+  } catch (error: unknown) {
+    res.status(500).json({ error: 'Failed to export audit log' });
+  }
+});
 
 /**
  * GET /api/admin/audit-logs

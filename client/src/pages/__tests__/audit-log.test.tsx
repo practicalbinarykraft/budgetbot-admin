@@ -27,6 +27,14 @@ vi.mock('@/i18n/context', () => ({
   }),
 }));
 
+vi.mock('@/components/admin/layout/AdminLayout', () => ({
+  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@/lib/admin-config', () => ({
+  ADMIN_API_URL: 'http://localhost:3001',
+}));
+
 describe('AdminAuditLogPage', () => {
   let queryClient: QueryClient;
 

@@ -115,22 +115,6 @@ export const env = (() => {
     // Parse and validate environment variables
     const parsed = envSchema.parse(process.env);
 
-    // Log successful validation
-    console.log('✅ Environment variables validated successfully');
-
-    // Log configuration (without sensitive data)
-    console.log('📋 Configuration:');
-    console.log(`   NODE_ENV: ${parsed.NODE_ENV}`);
-    console.log(`   PORT: ${parsed.PORT}`);
-    console.log(`   DATABASE_URL: ${parsed.DATABASE_URL.substring(0, 20)}...`);
-    console.log(`   SESSION_SECRET: ${'*'.repeat(10)} (${parsed.SESSION_SECRET.length} chars)`);
-    console.log(`   ENCRYPTION_KEY: ${'*'.repeat(10)} (${parsed.ENCRYPTION_KEY.length} chars)`);
-    console.log(`   PROD_SERVER_URL: ${parsed.PROD_SERVER_URL ? '✅ Set' : '❌ Not set'}`);
-    console.log(`   PROD_API_SECRET: ${parsed.PROD_API_SECRET ? '✅ Set' : '❌ Not set'}`);
-    console.log(`   REDIS_URL: ${parsed.REDIS_URL ? '✅ Set' : '❌ Not set'}`);
-    console.log(`   SENTRY_DSN: ${parsed.SENTRY_DSN ? '✅ Set' : '❌ Not set'}`);
-    console.log(`   SECURE_COOKIES: ${parsed.SECURE_COOKIES ? '✅ Enabled' : '❌ Disabled (HTTP mode)'}`);
-
     return parsed;
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -205,10 +189,23 @@ export const features = {
 };
 
 /**
- * Log feature flags
+ * Log environment config after logger is initialized.
+ * Called from server/index.ts after imports are resolved.
  */
-console.log('🎚️  Feature Flags:');
-console.log(`   Prod Bridge:  ${features.prodBridge ? '✅ Enabled' : '❌ Disabled'}`);
-console.log(`   Redis Cache:  ${features.redis ? '✅ Enabled' : '❌ Disabled'}`);
-console.log(`   Sentry:       ${features.sentry ? '✅ Enabled' : '❌ Disabled'}`);
-console.log('');
+export function logEnvConfig(log: (msg: string, meta?: object) => void): void {
+  log('Environment variables validated successfully');
+  log('Configuration', {
+    NODE_ENV: env.NODE_ENV,
+    PORT: env.PORT,
+    DATABASE_URL: env.DATABASE_URL.substring(0, 20) + '...',
+    PROD_SERVER_URL: env.PROD_SERVER_URL ? 'set' : 'not set',
+    REDIS_URL: env.REDIS_URL ? 'set' : 'not set',
+    SENTRY_DSN: env.SENTRY_DSN ? 'set' : 'not set',
+    SECURE_COOKIES: env.SECURE_COOKIES,
+  });
+  log('Feature flags', {
+    prodBridge: features.prodBridge,
+    redis: features.redis,
+    sentry: features.sentry,
+  });
+}

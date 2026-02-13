@@ -19,13 +19,13 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { requireAdmin, AdminRequest } from '../../middleware/admin-auth.middleware';
+import { requireAdmin, AdminRequest } from '../middleware/admin-auth.middleware';
 import {
   getFunnelAnalysis,
   getFeatureAdoption,
   getUserSegments,
-} from '../../services/admin-analytics.service';
-import { getErrorMessage } from '../../lib/errors';
+} from '../services/admin-analytics.service';
+import { getErrorMessage } from '../lib/errors';
 
 const router = Router();
 

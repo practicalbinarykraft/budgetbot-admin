@@ -50,14 +50,9 @@ const loginSchema = z.object({
  */
 router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
   try {
-    // Логируем тело запроса для отладки
-    console.log('[ADMIN AUTH] Login request body:', JSON.stringify(req.body));
-    console.log('[ADMIN AUTH] Content-Type:', req.get('Content-Type'));
-    
     // Валидация входных данных
     const validationResult = loginSchema.safeParse(req.body);
     if (!validationResult.success) {
-      console.log('[ADMIN AUTH] Validation failed:', validationResult.error.errors);
       return res.status(400).json({ 
         error: 'Validation failed', 
         details: validationResult.error.errors 
@@ -119,12 +114,27 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
     }
 
     // Создаем сессию админа
-    // Используем отдельное поле в сессии для админов
     if (!req.session) {
       return res.status(500).json({ error: 'Session not available' });
     }
 
+    // Regenerate session to prevent session fixation attacks
+    await new Promise<void>((resolve, reject) => {
+      req.session.regenerate((err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+
     req.session.adminId = admin.id;
+
+    // Save session explicitly after regeneration
+    await new Promise<void>((resolve, reject) => {
+      req.session.save((err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
 
     // Обновляем время последнего входа
     await updateLastLogin(admin.id);
@@ -164,12 +174,7 @@ router.post('/logout', requireAdmin, async (req: AdminRequest, res: Response) =>
   try {
     const adminId = req.admin?.id;
 
-    // Удаляем сессию админа
-    if (req.session) {
-      delete req.session.adminId;
-    }
-
-    // Логируем выход
+    // Логируем выход до уничтожения сессии
     if (adminId) {
       await logAdminAction({
         adminId,
@@ -180,6 +185,18 @@ router.post('/logout', requireAdmin, async (req: AdminRequest, res: Response) =>
       });
     }
 
+    // Destroy session completely
+    if (req.session) {
+      await new Promise<void>((resolve, reject) => {
+        req.session.destroy((err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+    }
+
+    // Clear session cookie
+    res.clearCookie('connect.sid');
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: getErrorMessage(error) });

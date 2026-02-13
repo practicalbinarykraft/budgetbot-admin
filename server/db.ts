@@ -8,6 +8,7 @@
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from "@shared/schema";
+import { logError } from './lib/logger';
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -36,8 +37,7 @@ export const pool = new Pool({
  * Neon serverless DB closes idle connections - this prevents server crash
  */
 pool.on('error', (err) => {
-  console.error('[DB Pool] Unexpected error on idle client:', err.message);
-  // Don't exit - pool will create new connections as needed
+  logError('Unexpected error on idle DB pool client', err);
 });
 
 export const db = drizzle(pool, { schema });

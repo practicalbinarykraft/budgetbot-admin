@@ -19,6 +19,14 @@ vi.mock('@/i18n/context', () => ({
   }),
 }));
 
+vi.mock('@/lib/admin-auth-context', () => ({
+  useAdmin: () => ({
+    admin: { id: 1, email: 'admin@test.com', role: 'superadmin' },
+    isLoading: false,
+    logout: vi.fn(),
+  }),
+}));
+
 describe('AdminHeader', () => {
   beforeEach(() => {
     vi.clearAllMocks();

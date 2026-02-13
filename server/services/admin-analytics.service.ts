@@ -124,35 +124,37 @@ export async function getFunnelAnalysis(): Promise<FunnelAnalysis> {
     const avgTimeToFirst = parseFloat(avgTimeToFirstTransaction?.avgDays?.toString() || '0') || 0;
 
     // Формируем воронку
+    // conversionRate — процент от ОБЩЕГО числа пользователей (не от предыдущего шага),
+    // чтобы избежать >100% когда шаги не строго линейные
     const steps: FunnelStep[] = [
       {
         step: 'signup',
         count: totalUsers,
-        conversionRate: 100, // Все начали отсюда
+        conversionRate: 100,
         avgTimeToComplete: 0,
       },
       {
         step: 'first_transaction',
         count: firstTransactionCount,
         conversionRate: totalUsers > 0 ? (firstTransactionCount / totalUsers) * 100 : 0,
-        avgTimeToComplete: avgTimeToFirst,
+        avgTimeToComplete: Math.max(0, avgTimeToFirst),
       },
       {
         step: 'create_wallet',
         count: walletCount,
-        conversionRate: firstTransactionCount > 0 ? (walletCount / firstTransactionCount) * 100 : 0,
-        avgTimeToComplete: 0, // Упрощенно, можно вычислить
+        conversionRate: totalUsers > 0 ? (walletCount / totalUsers) * 100 : 0,
+        avgTimeToComplete: 0,
       },
       {
         step: 'create_category',
         count: categoryCount,
-        conversionRate: walletCount > 0 ? (categoryCount / walletCount) * 100 : 0,
+        conversionRate: totalUsers > 0 ? (categoryCount / totalUsers) * 100 : 0,
         avgTimeToComplete: 0,
       },
       {
         step: 'create_budget',
         count: budgetCount,
-        conversionRate: categoryCount > 0 ? (budgetCount / categoryCount) * 100 : 0,
+        conversionRate: totalUsers > 0 ? (budgetCount / totalUsers) * 100 : 0,
         avgTimeToComplete: 0,
       },
     ];

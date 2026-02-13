@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { ADMIN_API_URL } from "@/lib/admin-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +32,7 @@ export default function AdminLoginPage() {
     try {
       const requestBody = { email, password };
       
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(`${ADMIN_API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),
@@ -143,12 +144,6 @@ export default function AdminLoginPage() {
               {isLoading ? t('admin.auth.login.submitting') : t('admin.auth.login.submit')}
             </Button>
 
-            {import.meta.env.MODE === 'development' && (
-              <div className="text-xs text-center text-gray-500 mt-4">
-                <p>{t('admin.auth.login.demo_credentials')}</p>
-                <p>admin@budgetbot.app / admin123</p>
-              </div>
-            )}
           </form>
         </CardContent>
       </Card>
