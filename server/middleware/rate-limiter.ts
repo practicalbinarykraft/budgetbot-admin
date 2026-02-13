@@ -1,8 +1,10 @@
 /**
  * Rate Limiter Middleware
  *
- * Protects API from abuse and brute-force attacks.
- * Junior-Friendly: ~40 lines, single responsibility
+ * Защита API от злоупотреблений и brute-force атак.
+ *
+ * Если REDIS_URL задан — используется RedisStore (общий для всех инстансов).
+ * Иначе — используется in-memory store (по умолчанию).
  *
  * Limits:
  * - General API: 100 requests per minute
@@ -10,7 +12,39 @@
  * - AI endpoints: 10 requests per minute (expensive)
  */
 
-import rateLimit from 'express-rate-limit';
+import rateLimit, { type Options } from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
+import { getRedisClient } from '../lib/redis';
+import { features } from '../lib/env';
+import { logInfo, logWarning } from '../lib/logger';
+
+/**
+ * Создать store для rate limiter.
+ * Redis доступен — RedisStore. Иначе — MemoryStore (по умолчанию).
+ */
+function createStore(prefix: string): Options['store'] | undefined {
+  if (!features.redis) {
+    return undefined;
+  }
+
+  try {
+    const client = getRedisClient();
+    if (!client) {
+      logWarning(`[RateLimiter] Redis configured but client unavailable, using in-memory (prefix: ${prefix})`);
+      return undefined;
+    }
+
+    logInfo(`[RateLimiter] Using RedisStore (prefix: ${prefix})`);
+
+    return new RedisStore({
+      sendCommand: (...args: string[]) => client.call(args[0], ...args.slice(1)) as any,
+      prefix: `rl:${prefix}:`,
+    });
+  } catch {
+    logWarning(`[RateLimiter] Failed to create RedisStore, falling back to in-memory (prefix: ${prefix})`);
+    return undefined;
+  }
+}
 
 /**
  * General API rate limiter
@@ -23,10 +57,10 @@ export const apiLimiter = rateLimit({
     error: 'Too many requests, please try again later.',
     retryAfter: 60,
   },
-  standardHeaders: true, // Return rate limit info in headers
+  standardHeaders: true,
   legacyHeaders: false,
+  store: createStore('api'),
   skip: (req) => {
-    // Skip rate limiting for health checks
     return req.path === '/api/health';
   },
 });
@@ -44,6 +78,7 @@ export const authLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  store: createStore('auth'),
 });
 
 /**
@@ -59,4 +94,5 @@ export const aiLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  store: createStore('ai'),
 });

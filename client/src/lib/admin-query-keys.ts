@@ -6,6 +6,9 @@
  */
 
 export const adminQueryKeys = {
+  // Auth
+  authMe: () => ['admin', 'auth', 'me'] as const,
+
   // Metrics
   heroMetrics: ['admin', 'metrics', 'hero'] as const,
   revenueMetrics: ['admin', 'metrics', 'revenue'] as const,

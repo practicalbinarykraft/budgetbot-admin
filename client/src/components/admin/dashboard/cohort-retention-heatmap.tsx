@@ -118,7 +118,7 @@ export function CohortRetentionHeatmap({ cohorts }: CohortRetentionHeatmapProps)
         <div className="overflow-x-auto">
           <div className="inline-block min-w-full">
             {/* Header */}
-            <div className="grid grid-cols-8 gap-2 mb-2">
+            <div className="grid grid-cols-7 gap-2 mb-2">
               <div className="text-xs font-semibold text-gray-600">{t('admin.cohort_retention.label.cohort')}</div>
               {monthLabels.map((label, index) => (
                 <div key={months[index]} className="text-xs font-semibold text-gray-600 text-center">
@@ -130,7 +130,7 @@ export function CohortRetentionHeatmap({ cohorts }: CohortRetentionHeatmapProps)
             {/* Rows */}
             <div className="space-y-2">
               {data.map((cohort: CohortData) => (
-                <div key={cohort.cohortMonth} className="grid grid-cols-8 gap-2">
+                <div key={cohort.cohortMonth} className="grid grid-cols-7 gap-2">
                   {/* Cohort label */}
                   <div className="text-xs text-gray-700 flex items-center">
                     {new Date(cohort.cohortMonth + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}

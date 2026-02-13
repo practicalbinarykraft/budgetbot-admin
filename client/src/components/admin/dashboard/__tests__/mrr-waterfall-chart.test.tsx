@@ -1,16 +1,9 @@
 /**
  * MRR Waterfall Chart Component Tests
- * 
- * Junior-Friendly Guide:
- * =====================
- * Тесты для компонента waterfall графика MRR
- * 
- * Запуск:
- *   npm test client/src/components/admin/dashboard/__tests__/mrr-waterfall-chart.test.tsx
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MRRWaterfallChart } from '../mrr-waterfall-chart';
 import { adminApi } from '@/lib/admin/api/admin-api';
@@ -39,9 +32,15 @@ describe('MRRWaterfallChart', () => {
     vi.clearAllMocks();
   });
 
-  it('should render chart title', () => {
+  it('should render chart title', async () => {
     (adminApi.getRevenueMetrics as any).mockResolvedValue({
-      mrr: { total: 1000 },
+      mrr: {
+        total: 5000,
+        newMRR: 1500,
+        expansionMRR: 500,
+        contractionMRR: -200,
+        churnedMRR: 300,
+      },
     });
 
     render(
@@ -50,6 +49,8 @@ describe('MRRWaterfallChart', () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText('admin.dashboard.mrr_breakdown')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('admin.dashboard.mrr_breakdown')).toBeInTheDocument();
+    });
   });
 });

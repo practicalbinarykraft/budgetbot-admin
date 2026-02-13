@@ -1,18 +1,27 @@
 /**
  * UserSegments Component Tests
- *
- * TDD: Tests for UserSegments component
- * Junior-Friendly: Simple assertions, mock data
  */
 
 import * as React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { TestProviders } from '@/__tests__/test-utils';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserSegments } from '../user-segments';
-import type { UserSegment } from '@/lib/admin/mock-data/analytics.mock';
+import { adminApi } from '@/lib/admin/api/admin-api';
 
-const mockSegments: UserSegment[] = [
+vi.mock('@/lib/admin/api/admin-api', () => ({
+  adminApi: {
+    getUserSegments: vi.fn(),
+  },
+}));
+
+vi.mock('@/i18n/context', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+  }),
+}));
+
+const mockSegments = [
   {
     name: 'New Users',
     description: 'Signed up in last 7 days',
@@ -34,54 +43,117 @@ const mockSegments: UserSegment[] = [
 ];
 
 describe('UserSegments Component', () => {
-  it('should render title and description', () => {
-    render(<UserSegments segments={mockSegments} />, { wrapper: TestProviders });
+  let queryClient: QueryClient;
 
-    expect(screen.getByText('User Segments')).toBeInTheDocument();
-    expect(screen.getByText('Pre-defined user groups for targeting')).toBeInTheDocument();
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    vi.clearAllMocks();
   });
 
-  it('should render "Create Custom" button', () => {
-    render(<UserSegments segments={mockSegments} />, { wrapper: TestProviders });
+  it('should render title and description', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue(mockSegments);
 
-    expect(screen.getByText('Create Custom')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('admin.analytics.user_segments.title')).toBeInTheDocument();
+      expect(screen.getByText('admin.analytics.user_segments.description')).toBeInTheDocument();
+    });
   });
 
-  it('should render all segments', () => {
-    render(<UserSegments segments={mockSegments} />, { wrapper: TestProviders });
+  it('should render "Create Custom" button', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue(mockSegments);
 
-    expect(screen.getByText('New Users')).toBeInTheDocument();
-    expect(screen.getByText('Activated')).toBeInTheDocument();
-    expect(screen.getByText('Power Users')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('admin.analytics.user_segments.create_custom')).toBeInTheDocument();
+    });
   });
 
-  it('should render segment descriptions', () => {
-    render(<UserSegments segments={mockSegments} />, { wrapper: TestProviders });
+  it('should render all segments', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue(mockSegments);
 
-    expect(screen.getByText('Signed up in last 7 days')).toBeInTheDocument();
-    expect(screen.getByText('Created at least one transaction')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('New Users')).toBeInTheDocument();
+      expect(screen.getByText('Activated')).toBeInTheDocument();
+      expect(screen.getByText('Power Users')).toBeInTheDocument();
+    });
   });
 
-  it('should render segment counts', () => {
-    render(<UserSegments segments={mockSegments} />, { wrapper: TestProviders });
+  it('should render segment descriptions', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue(mockSegments);
 
-    expect(screen.getByText('87')).toBeInTheDocument();
-    expect(screen.getByText('890')).toBeInTheDocument();
-    expect(screen.getByText('234')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Signed up in last 7 days')).toBeInTheDocument();
+      expect(screen.getByText('Created at least one transaction')).toBeInTheDocument();
+    });
   });
 
-  it('should render segment criteria', () => {
-    render(<UserSegments segments={mockSegments} />, { wrapper: TestProviders });
+  it('should render segment counts', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue(mockSegments);
 
-    expect(screen.getByText('signupDays <= 7')).toBeInTheDocument();
-    expect(screen.getByText('transactionsCount > 0')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('87')).toBeInTheDocument();
+      expect(screen.getByText('890')).toBeInTheDocument();
+      expect(screen.getByText('234')).toBeInTheDocument();
+    });
   });
 
-  it('should handle empty segments array', () => {
-    render(<UserSegments segments={[]} />, { wrapper: TestProviders });
+  it('should render segment criteria', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue(mockSegments);
 
-    expect(screen.getByText('User Segments')).toBeInTheDocument();
-    // Should not crash, just show empty grid
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('signupDays <= 7')).toBeInTheDocument();
+      expect(screen.getByText('transactionsCount > 0')).toBeInTheDocument();
+    });
+  });
+
+  it('should handle empty segments array', async () => {
+    (adminApi.getUserSegments as any).mockResolvedValue([]);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UserSegments />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('admin.analytics.user_segments.title')).toBeInTheDocument();
+    });
   });
 });
-

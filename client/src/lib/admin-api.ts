@@ -1,26 +1,15 @@
 /**
  * Admin API Client
  *
- * API client for admin panel with mock/real API switching
- * Junior-Friendly: Simple functions, clear structure
+ * Клиент для взаимодействия с API админ-панели.
+ * Все методы используют adminApiFetch — обёртку над fetch
+ * с автоматической подстановкой base URL и credentials.
  */
 
-import { mockUsers, type MockUser } from '../mock-data/users.mock';
-import { mockHeroMetrics, mockRevenueMetrics, mockGrowthMetrics } from '../mock-data/metrics.mock';
-import { generateMockTransactions, type MockTransaction } from '../mock-data/transactions.mock';
-import { mockSystemHealth } from '../mock-data/system-health.mock';
-import { mockFunnelData, mockFeatureAdoption, mockUserSegments } from '../mock-data/analytics.mock';
-import { mockAuditLogs, type MockAuditLog } from '../mock-data/audit-log.mock';
-import { mockBroadcasts, broadcastTemplates, type Broadcast, type BroadcastTemplate } from '../mock-data/broadcasts.mock';
-import { mockSupportChats, generateMockMessages, type SupportChat, type SupportMessage } from '../mock-data/support.mock';
 import { adminApiFetch } from './admin-error-handler';
 
-// 🔄 Switch between mocks and real API
-// Set to false when backend is ready
-const USE_MOCKS = false; // ✅ Backend is ready!
-
-// Simulate network delay
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+// Re-export типа MockUser для компонентов, которые его используют
+export type { MockUser } from './admin/mock-data/users.mock';
 
 // ========================================
 // METRICS API
@@ -28,56 +17,34 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const adminApi = {
   /**
-   * Get hero metrics (MRR, Users, LTV, CAC)
+   * Получить основные метрики дашборда (MRR, Users, LTV, CAC)
    */
   async getHeroMetrics() {
-    if (USE_MOCKS) {
-      await delay(500);
-      return mockHeroMetrics;
-    }
-
-    const response = await adminApiFetch('/api/admin/metrics/hero');
-    const result = await response.json();
-    return result;
+    const response = await adminApiFetch('/api/metrics/hero');
+    return response.json();
   },
 
   /**
-   * Get revenue metrics (MRR breakdown, churn, NRR)
+   * Получить метрики дохода (MRR breakdown, churn, NRR)
    */
   async getRevenueMetrics() {
-    if (USE_MOCKS) {
-      await delay(500);
-      return mockRevenueMetrics;
-    }
-
-    const response = await adminApiFetch('/api/admin/metrics/revenue');
+    const response = await adminApiFetch('/api/metrics/revenue');
     return response.json();
   },
 
   /**
-   * Get growth metrics (user growth, activation, retention)
+   * Получить метрики роста (рост пользователей, активация, retention)
    */
   async getGrowthMetrics() {
-    if (USE_MOCKS) {
-      await delay(500);
-      return mockGrowthMetrics;
-    }
-
-    const response = await adminApiFetch('/api/admin/metrics/growth');
+    const response = await adminApiFetch('/api/metrics/growth');
     return response.json();
   },
 
   /**
-   * Get cohort retention data for heatmap
+   * Получить данные когортного retention для heatmap
    */
   async getCohortRetention() {
-    if (USE_MOCKS) {
-      await delay(500);
-      // Return empty array - cohort retention will use generateMockCohorts() in component
-      return [];
-    }
-
-    const response = await adminApiFetch('/api/admin/metrics/cohort-retention');
+    const response = await adminApiFetch('/api/metrics/cohort-retention');
     return response.json();
   },
 
@@ -86,7 +53,7 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Get users list with pagination and filters
+   * Получить список пользователей с пагинацией и фильтрами
    */
   async getUsers(params: {
     page?: number;
@@ -95,46 +62,6 @@ export const adminApi = {
     status?: string;
     plan?: string;
   } = {}) {
-    if (USE_MOCKS) {
-      await delay(300);
-
-      let filteredUsers = [...mockUsers];
-
-      // Apply search filter
-      if (params.search) {
-        const searchLower = params.search.toLowerCase();
-        filteredUsers = filteredUsers.filter(
-          u => 
-            u.name.toLowerCase().includes(searchLower) ||
-            u.email.toLowerCase().includes(searchLower)
-        );
-      }
-
-      // Apply status filter
-      if (params.status) {
-        filteredUsers = filteredUsers.filter(u => u.status === params.status);
-      }
-
-      // Apply plan filter
-      if (params.plan) {
-        filteredUsers = filteredUsers.filter(u => u.plan === params.plan);
-      }
-
-      // Pagination
-      const page = params.page || 1;
-      const limit = params.limit || 20;
-      const start = (page - 1) * limit;
-      const end = start + limit;
-
-      return {
-        users: filteredUsers.slice(start, end),
-        total: filteredUsers.length,
-        page,
-        limit,
-        totalPages: Math.ceil(filteredUsers.length / limit),
-      };
-    }
-
     const queryParams = new URLSearchParams();
     if (params.page) queryParams.set('page', String(params.page));
     if (params.limit) queryParams.set('limit', String(params.limit));
@@ -142,88 +69,83 @@ export const adminApi = {
     if (params.status) queryParams.set('status', params.status);
     if (params.plan) queryParams.set('plan', params.plan);
 
-    const response = await adminApiFetch(`/api/admin/users?${queryParams}`);
+    const response = await adminApiFetch(`/api/users?${queryParams}`);
     return response.json();
   },
 
   /**
-   * Get user by ID
+   * Получить пользователя по ID
    */
   async getUserById(id: number) {
-    console.log('[DEBUG] adminApi.getUserById called with:', id);
-    if (USE_MOCKS) {
-      await delay(200);
-      const user = mockUsers.find(u => u.id === id);
-      if (!user) throw new Error('User not found');
-      return user;
-    }
-
-    console.log('[DEBUG] adminApi.getUserById fetching:', `/api/admin/users/${id}`);
-    const response = await adminApiFetch(`/api/admin/users/${id}`);
-    console.log('[DEBUG] adminApi.getUserById response status:', response.status, response.ok);
-    const json = await response.json();
-    console.log('[DEBUG] adminApi.getUserById parsed JSON:', json);
-    console.log('[DEBUG] adminApi.getUserById json.credits:', json?.credits);
-    console.log('[DEBUG] adminApi.getUserById json keys:', Object.keys(json));
-    return json;
+    const response = await adminApiFetch(`/api/users/${id}`);
+    return response.json();
   },
 
   /**
-   * Get user detail (alias for getUserById for consistency)
+   * Получить детали пользователя (алиас для getUserById)
    */
   async getUserDetail(id: string | number) {
-    console.log('[DEBUG] adminApi.getUserDetail called with:', id);
-    const result = await this.getUserById(typeof id === 'string' ? parseInt(id, 10) : id);
-    console.log('[DEBUG] adminApi.getUserDetail result:', result);
-    console.log('[DEBUG] adminApi.getUserDetail result.credits:', result?.credits);
-    console.log('[DEBUG] adminApi.getUserDetail result keys:', result ? Object.keys(result) : 'no result');
-    return result;
+    return this.getUserById(typeof id === 'string' ? parseInt(id, 10) : id);
   },
 
   /**
-   * Get user transactions
+   * Получить транзакции пользователя
    */
   async getUserTransactions(userId: number, params: {
     page?: number;
     limit?: number;
     type?: string;
-    all?: boolean; // Get all transactions for export
+    all?: boolean;
   } = {}) {
-    if (USE_MOCKS) {
-      await delay(300);
-      const count = params.all ? 500 : 50;
-      let transactions = generateMockTransactions(userId, count);
-      // Filter by type if specified
-      if (params.type) {
-        transactions = transactions.filter(tx => tx.type === params.type);
-      }
-      
-      // If all is requested, return all transactions
-      if (params.all) {
-        return {
-          transactions,
-          total: transactions.length,
-        };
-      }
-      
-      const page = params.page || 1;
-      const limit = params.limit || 20;
-      const start = (page - 1) * limit;
-      const end = start + limit;
-
-      return {
-        transactions: transactions.slice(start, end),
-        total: transactions.length,
-        page,
-        limit,
-      };
-    }
-
     const queryParams = new URLSearchParams();
     if (params.page) queryParams.set('page', String(params.page));
     if (params.limit) queryParams.set('limit', String(params.limit));
 
-    const response = await adminApiFetch(`/api/admin/users/${userId}/transactions?${queryParams}`);
+    const response = await adminApiFetch(`/api/users/${userId}/transactions?${queryParams}`);
+    return response.json();
+  },
+
+  /**
+   * Изменить план (tier) пользователя
+   */
+  async updateUserPlan(userId: number, plan: string) {
+    const response = await adminApiFetch(`/api/users/${userId}/plan`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan }),
+    });
+    return response.json();
+  },
+
+  /**
+   * Отправить Telegram-сообщение пользователю
+   */
+  async sendTelegramMessage(userId: number, message: string) {
+    const response = await adminApiFetch(`/api/users/${userId}/send-telegram`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+    return response.json();
+  },
+
+  /**
+   * Сохранить заметки админа о пользователе
+   */
+  async saveUserNotes(userId: number, notes: string) {
+    const response = await adminApiFetch(`/api/users/${userId}/notes`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes }),
+    });
+    return response.json();
+  },
+
+  /**
+   * Получить таймлайн событий пользователя
+   */
+  async getUserTimeline(userId: number, limit: number = 50) {
+    const response = await adminApiFetch(`/api/users/${userId}/timeline?limit=${limit}`);
     return response.json();
   },
 
@@ -232,15 +154,10 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Get system health status
+   * Получить состояние системы
    */
   async getSystemHealth() {
-    if (USE_MOCKS) {
-      await delay(400);
-      return mockSystemHealth;
-    }
-
-    const response = await adminApiFetch('/api/admin/system/health');
+    const response = await adminApiFetch('/api/system/health');
     return response.json();
   },
 
@@ -249,41 +166,26 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Get funnel analysis data
+   * Получить данные воронки конверсии
    */
   async getFunnelAnalysis() {
-    if (USE_MOCKS) {
-      await delay(300);
-      return mockFunnelData;
-    }
-
-    const response = await adminApiFetch('/api/admin/analytics/funnel');
+    const response = await adminApiFetch('/api/analytics/funnel');
     return response.json();
   },
 
   /**
-   * Get feature adoption data
+   * Получить данные adoption фич
    */
   async getFeatureAdoption() {
-    if (USE_MOCKS) {
-      await delay(300);
-      return mockFeatureAdoption;
-    }
-
-    const response = await adminApiFetch('/api/admin/analytics/feature-adoption');
+    const response = await adminApiFetch('/api/analytics/feature-adoption');
     return response.json();
   },
 
   /**
-   * Get user segments
+   * Получить сегменты пользователей
    */
   async getUserSegments() {
-    if (USE_MOCKS) {
-      await delay(200);
-      return mockUserSegments;
-    }
-
-    const response = await adminApiFetch('/api/admin/analytics/user-segments');
+    const response = await adminApiFetch('/api/analytics/user-segments');
     return response.json();
   },
 
@@ -292,7 +194,7 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Get audit logs
+   * Получить журнал аудита
    */
   async getAuditLogs(params: {
     limit?: number;
@@ -301,33 +203,6 @@ export const adminApi = {
     action?: string;
     entityType?: string;
   } = {}) {
-    if (USE_MOCKS) {
-      await delay(300);
-      let filteredLogs = [...mockAuditLogs];
-
-      if (params.userId) {
-        filteredLogs = filteredLogs.filter(log => log.userId === params.userId);
-      }
-
-      if (params.action) {
-        filteredLogs = filteredLogs.filter(log => log.action === params.action);
-      }
-
-      if (params.entityType) {
-        filteredLogs = filteredLogs.filter(log => log.entityType === params.entityType);
-      }
-
-      const limit = params.limit || 50;
-      const offset = params.offset || 0;
-
-      return {
-        logs: filteredLogs.slice(offset, offset + limit),
-        total: filteredLogs.length,
-        limit,
-        offset,
-      };
-    }
-
     const queryParams = new URLSearchParams();
     if (params.limit) queryParams.set('limit', String(params.limit));
     if (params.offset) queryParams.set('offset', String(params.offset));
@@ -335,7 +210,7 @@ export const adminApi = {
     if (params.action) queryParams.set('action', params.action);
     if (params.entityType) queryParams.set('entityType', params.entityType);
 
-    const response = await adminApiFetch(`/api/admin/audit-logs?${queryParams.toString()}`);
+    const response = await adminApiFetch(`/api/audit-logs?${queryParams.toString()}`);
     return response.json();
   },
 
@@ -344,42 +219,32 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Get broadcast templates
+   * Получить шаблоны рассылок
    */
   async getBroadcastTemplates() {
-    if (USE_MOCKS) {
-      await delay(200);
-      return broadcastTemplates;
-    }
-
-    const response = await adminApiFetch('/api/admin/broadcasts/templates');
+    const response = await adminApiFetch('/api/broadcasts/templates');
     return response.json();
   },
 
   /**
-   * Get broadcast history
+   * Получить историю рассылок
    */
   async getBroadcasts(params: {
     page?: number;
     limit?: number;
     status?: string;
   } = {}) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return mockBroadcasts;
-    }
-
     const queryParams = new URLSearchParams();
     if (params.page) queryParams.set('page', String(params.page));
     if (params.limit) queryParams.set('limit', String(params.limit));
     if (params.status) queryParams.set('status', params.status);
 
-    const response = await adminApiFetch(`/api/admin/broadcasts?${queryParams.toString()}`);
+    const response = await adminApiFetch(`/api/broadcasts?${queryParams.toString()}`);
     return response.json();
   },
 
   /**
-   * Send broadcast
+   * Отправить рассылку
    */
   async sendBroadcast(broadcast: {
     title: string;
@@ -388,14 +253,7 @@ export const adminApi = {
     targetUserIds?: number[];
     scheduledAt?: Date;
   }) {
-    if (USE_MOCKS) {
-      await delay(500);
-      // Simulate sending
-      return { success: true, id: Date.now() };
-    }
-
-    // Создаем рассылку
-    const createResponse = await adminApiFetch('/api/admin/broadcasts', {
+    const createResponse = await adminApiFetch('/api/broadcasts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -408,8 +266,7 @@ export const adminApi = {
     });
     const created = await createResponse.json();
 
-    // Отправляем рассылку
-    const sendResponse = await adminApiFetch(`/api/admin/broadcasts/${created.id}/send`, {
+    const sendResponse = await adminApiFetch(`/api/broadcasts/${created.id}/send`, {
       method: 'POST',
     });
     return sendResponse.json();
@@ -420,7 +277,7 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Get support chats
+   * Получить список чатов поддержки
    */
   async getSupportChats(params: {
     page?: number;
@@ -429,11 +286,6 @@ export const adminApi = {
     priority?: string;
     unreadOnly?: boolean;
   } = {}) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return mockSupportChats;
-    }
-
     const queryParams = new URLSearchParams();
     if (params.page) queryParams.set('page', String(params.page));
     if (params.limit) queryParams.set('limit', String(params.limit));
@@ -441,33 +293,23 @@ export const adminApi = {
     if (params.priority) queryParams.set('priority', params.priority);
     if (params.unreadOnly) queryParams.set('unreadOnly', 'true');
 
-    const response = await adminApiFetch(`/api/admin/support/chats?${queryParams.toString()}`);
+    const response = await adminApiFetch(`/api/support/chats?${queryParams.toString()}`);
     return response.json();
   },
 
   /**
-   * Get messages for a chat
+   * Получить сообщения чата
    */
   async getChatMessages(chatId: number, limit: number = 100) {
-    if (USE_MOCKS) {
-      await delay(200);
-      return generateMockMessages(chatId);
-    }
-
-    const response = await adminApiFetch(`/api/admin/support/chats/${chatId}/messages?limit=${limit}`);
+    const response = await adminApiFetch(`/api/support/chats/${chatId}/messages?limit=${limit}`);
     return response.json();
   },
 
   /**
-   * Send message in support chat
+   * Отправить сообщение в чат поддержки
    */
   async sendSupportMessage(chatId: number, message: string) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return { success: true, id: Date.now() };
-    }
-
-    const response = await adminApiFetch(`/api/admin/support/chats/${chatId}/messages`, {
+    const response = await adminApiFetch(`/api/support/chats/${chatId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message }),
@@ -476,15 +318,10 @@ export const adminApi = {
   },
 
   /**
-   * Update support chat status
+   * Обновить статус чата поддержки
    */
   async updateSupportChat(chatId: number, status: 'open' | 'closed' | 'pending' | 'resolved') {
-    if (USE_MOCKS) {
-      await delay(300);
-      return { success: true };
-    }
-
-    const response = await adminApiFetch(`/api/admin/support/chats/${chatId}`, {
+    const response = await adminApiFetch(`/api/support/chats/${chatId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
@@ -493,15 +330,10 @@ export const adminApi = {
   },
 
   /**
-   * Mark chat messages as read
+   * Пометить сообщения чата как прочитанные
    */
   async markChatAsRead(chatId: number) {
-    if (USE_MOCKS) {
-      await delay(200);
-      return { success: true };
-    }
-
-    const response = await adminApiFetch(`/api/admin/support/chats/${chatId}/read`, {
+    const response = await adminApiFetch(`/api/support/chats/${chatId}/read`, {
       method: 'POST',
     });
     return response.json();
@@ -512,20 +344,15 @@ export const adminApi = {
   // ========================================
 
   /**
-   * Update user information
+   * Обновить данные пользователя
    */
-  async updateUser(userId: number, data: { 
-    name?: string; 
-    email?: string; 
+  async updateUser(userId: number, data: {
+    name?: string;
+    email?: string;
     password?: string;
     isBlocked?: boolean;
   }) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return { success: true, message: 'User updated successfully' };
-    }
-
-    const response = await adminApiFetch(`/api/admin/users/${userId}`, {
+    const response = await adminApiFetch(`/api/users/${userId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -534,56 +361,34 @@ export const adminApi = {
   },
 
   /**
-   * Block user
+   * Заблокировать пользователя
    */
   async blockUser(userId: number) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return { success: true, message: 'User blocked successfully' };
-    }
-
-    const response = await adminApiFetch(`/api/admin/users/${userId}/block`, {
+    const response = await adminApiFetch(`/api/users/${userId}/block`, {
       method: 'POST',
     });
     return response.json();
   },
 
   /**
-   * Unblock user
+   * Разблокировать пользователя
    */
   async unblockUser(userId: number) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return { success: true, message: 'User unblocked successfully' };
-    }
-
-    const response = await adminApiFetch(`/api/admin/users/${userId}/unblock`, {
+    const response = await adminApiFetch(`/api/users/${userId}/unblock`, {
       method: 'POST',
     });
     return response.json();
   },
 
   /**
-   * Grant credits to user
+   * Начислить кредиты пользователю
    */
   async grantCredits(userId: number, amount: number) {
-    if (USE_MOCKS) {
-      await delay(300);
-      return { success: true, message: `Granted ${amount} credits to user` };
-    }
-
-    console.log('[DEBUG] adminApi.grantCredits - Calling API:', { userId, amount });
-    const response = await adminApiFetch(`/api/admin/users/${userId}/grant-credits`, {
+    const response = await adminApiFetch(`/api/users/${userId}/grant-credits`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amount }),
     });
-    const result = await response.json();
-    console.log('[DEBUG] adminApi.grantCredits - API response:', result);
-    return result;
+    return response.json();
   },
 };
-
-// Export types for use in components
-export type { MockUser, MockTransaction, MockAuditLog, Broadcast, BroadcastTemplate, SupportChat, SupportMessage };
-

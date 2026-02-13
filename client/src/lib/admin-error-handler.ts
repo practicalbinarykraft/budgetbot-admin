@@ -46,7 +46,7 @@ export function handleAdminApiError(
   switch (status) {
     case 401:
       // Не авторизован - редирект на login
-      console.warn('Admin API: Unauthorized, redirecting to login');
+      if (import.meta.env.DEV) console.warn('Admin API: Unauthorized, redirecting to login');
       if (showToast) {
         showToast({
           title: 'Сессия истекла',
@@ -55,17 +55,17 @@ export function handleAdminApiError(
         });
         // Небольшая задержка перед редиректом, чтобы пользователь увидел сообщение
         setTimeout(() => {
-          window.location.href = '/admin/login';
+          window.location.href = '/login';
         }, 1500);
       } else {
         // Если toast недоступен, все равно делаем редирект
-        window.location.href = '/admin/login';
+        window.location.href = '/login';
       }
       break;
 
     case 403:
       // Нет прав - показать сообщение
-      console.warn('Admin API: Forbidden', message);
+      if (import.meta.env.DEV) console.warn('Admin API: Forbidden', message);
       if (showToast) {
         showToast({
           title: 'Доступ запрещен',
@@ -79,7 +79,7 @@ export function handleAdminApiError(
 
     case 500:
       // Ошибка сервера
-      console.error('Admin API: Server error', message);
+      if (import.meta.env.DEV) console.error('Admin API: Server error', message);
       if (showToast) {
         showToast({
           title: 'Ошибка сервера',
@@ -93,7 +93,7 @@ export function handleAdminApiError(
 
     default:
       // Другие ошибки
-      console.error('Admin API: Error', error);
+      if (import.meta.env.DEV) console.error('Admin API: Error', error);
       if (showToast) {
         showToast({
           title: 'Ошибка',
@@ -122,7 +122,9 @@ export async function adminApiFetch(
   showToast?: (options: { title: string; description: string; variant?: 'destructive' }) => void
 ): Promise<Response> {
   try {
-    const response = await fetch(url, {
+    const { ADMIN_API_URL } = await import('./admin-config');
+    const fullUrl = url.startsWith('http') ? url : `${ADMIN_API_URL}${url}`;
+    const response = await fetch(fullUrl, {
       ...options,
       credentials: 'include',
     });
@@ -158,7 +160,7 @@ export async function adminApiFetch(
     }
 
     // Неожиданная ошибка (сеть, etc.)
-    console.error('Admin API: Unexpected error', error);
+    if (import.meta.env.DEV) console.error('Admin API: Unexpected error', error);
     // Для сетевых ошибок не делаем редирект, только логируем
     throw error;
   }

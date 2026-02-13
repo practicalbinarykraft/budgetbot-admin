@@ -20,6 +20,10 @@ vi.mock('@/i18n/context', () => ({
   }),
 }));
 
+vi.mock('@/components/admin/layout/AdminLayout', () => ({
+  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
 describe('AdminAnalyticsPage', () => {
   let queryClient: QueryClient;
 

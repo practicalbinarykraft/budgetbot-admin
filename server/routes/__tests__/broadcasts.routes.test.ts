@@ -20,10 +20,10 @@ import {
   createBroadcast,
   sendBroadcast,
   getBroadcastTemplates,
-} from '../../../services/admin-broadcasts.service';
+} from '../../services/admin-broadcasts.service';
 
 // Mock services
-vi.mock('../../../services/admin-broadcasts.service', () => ({
+vi.mock('../../services/admin-broadcasts.service', () => ({
   getBroadcastsList: vi.fn(),
   getBroadcastDetails: vi.fn(),
   createBroadcast: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock('../../../services/admin-broadcasts.service', () => ({
   createBroadcastTemplate: vi.fn(),
 }));
 
-vi.mock('../../../services/admin-audit-log.service', () => ({
+vi.mock('../../services/admin-audit-log.service', () => ({
   logAdminAction: vi.fn(),
 }));
 
@@ -44,7 +44,7 @@ const mockAdmin = {
   permissions: [],
 };
 
-vi.mock('../../../middleware/admin-auth.middleware', () => ({
+vi.mock('../../middleware/admin-auth.middleware', () => ({
   requireAdmin: (req: any, res: any, next: any) => {
     req.admin = mockAdmin;
     next();
@@ -52,7 +52,7 @@ vi.mock('../../../middleware/admin-auth.middleware', () => ({
   AdminRequest: {},
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

@@ -73,7 +73,7 @@ export function useTranslation() {
   const context = useContext(I18nContext);
   if (!context) {
     // Fallback to default language if context is not available
-    console.warn('useTranslation used outside I18nProvider, using default language');
+    if (import.meta.env.DEV) console.warn('useTranslation used outside I18nProvider, using default language');
     const fallbackT = (key: string, params?: Record<string, any>) => {
       let translated = translateFn(key, 'ru'); // Default to Russian
       if (params) {
@@ -85,7 +85,7 @@ export function useTranslation() {
     };
     return { 
       language: 'ru' as Language, 
-      setLanguage: () => console.warn('setLanguage called outside I18nProvider'),
+      setLanguage: () => { if (import.meta.env.DEV) console.warn('setLanguage called outside I18nProvider'); },
       t: fallbackT,
       lang: 'ru' as Language,
     };

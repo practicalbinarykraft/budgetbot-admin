@@ -23,6 +23,18 @@ vi.mock('@/i18n/context', () => ({
   }),
 }));
 
+vi.mock('@/lib/admin-config', () => ({
+  ADMIN_API_URL: 'http://localhost:3001',
+}));
+
+vi.mock('@/lib/admin-auth-context', () => ({
+  useAdmin: () => ({
+    admin: null,
+    isLoading: false,
+    refetch: vi.fn(),
+  }),
+}));
+
 describe('AdminLoginPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -1,5 +1,5 @@
 // ===== Environment Validation (MUST be first import) =====
-import { env } from "./lib/env";
+import { env, logEnvConfig } from "./lib/env";
 
 // ===== Sentry Initialization (MUST be early, after env validation) =====
 import { initSentry } from "./lib/sentry";
@@ -17,6 +17,9 @@ import { apiLimiter } from "./middleware/rate-limiter";
 import { securityHeaders } from "./middleware/security-headers";
 import { requestId } from "./middleware/request-id";
 import { compressResponse } from "./middleware/compression";
+
+// Log validated environment config
+logEnvConfig(logInfo);
 
 const app = express();
 const server = createServer(app);
@@ -111,13 +114,24 @@ app.use((req, res, next) => {
     });
   });
 
-  // Health check endpoint
-  app.get('/api/health', (req, res) => {
-    res.json({ 
-      status: 'ok', 
-      service: 'admin-server',
-      timestamp: new Date().toISOString() 
-    });
+  // Health check endpoint — verifies database connectivity
+  app.get('/api/health', async (_req, res) => {
+    try {
+      const { pool } = await import('./db');
+      await pool.query('SELECT 1');
+      res.json({
+        status: 'healthy',
+        service: 'admin-server',
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      res.status(503).json({
+        status: 'unhealthy',
+        service: 'admin-server',
+        timestamp: new Date().toISOString(),
+        error: 'Database connection failed',
+      });
+    }
   });
 
   // Start server
@@ -126,4 +140,36 @@ app.use((req, res, next) => {
     logInfo(`[ADMIN SERVER] Environment: ${env.NODE_ENV}`);
     logInfo(`[ADMIN SERVER] Frontend URL: ${process.env.ADMIN_FRONTEND_URL || 'http://localhost:5174'}`);
   });
+
+  // Graceful shutdown
+  const shutdown = async (signal: string) => {
+    logInfo(`[ADMIN SERVER] ${signal} received, shutting down gracefully...`);
+    server.close(async () => {
+      try {
+        const { pool } = await import('./db');
+        await pool.end();
+        logInfo('[ADMIN SERVER] Database pool closed');
+      } catch (err) {
+        logError('Error closing database pool', err);
+      }
+      try {
+        const { closeRedis } = await import('./lib/redis');
+        await closeRedis();
+        logInfo('[ADMIN SERVER] Redis connection closed');
+      } catch (err) {
+        logError('Error closing Redis connection', err);
+      }
+      logInfo('[ADMIN SERVER] Server closed');
+      process.exit(0);
+    });
+
+    // Force exit after 30s if graceful shutdown fails
+    setTimeout(() => {
+      logError('Graceful shutdown timed out, forcing exit');
+      process.exit(1);
+    }, 30000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 })();

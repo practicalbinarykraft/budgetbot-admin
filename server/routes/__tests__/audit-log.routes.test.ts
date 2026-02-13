@@ -14,10 +14,10 @@ import request from 'supertest';
 import express from 'express';
 import session from 'express-session';
 import auditLogRouter from '../audit-log.routes';
-import { getRecentAuditLogs, getUserAuditLogs } from '../../../services/audit-log.service';
+import { getRecentAuditLogs, getUserAuditLogs } from '../../services/audit-log.service';
 
 // Mock services
-vi.mock('../../../services/audit-log.service', () => ({
+vi.mock('../../services/audit-log.service', () => ({
   getRecentAuditLogs: vi.fn(),
   getUserAuditLogs: vi.fn(),
 }));
@@ -30,7 +30,7 @@ const mockAdmin = {
   permissions: [],
 };
 
-vi.mock('../../../middleware/admin-auth.middleware', () => ({
+vi.mock('../../middleware/admin-auth.middleware', () => ({
   requireAdmin: (req: any, res: any, next: any) => {
     req.admin = mockAdmin;
     next();
@@ -38,7 +38,7 @@ vi.mock('../../../middleware/admin-auth.middleware', () => ({
   AdminRequest: {},
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

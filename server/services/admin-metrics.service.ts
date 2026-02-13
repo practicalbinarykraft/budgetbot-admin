@@ -589,9 +589,10 @@ export async function getRevenueMetrics(): Promise<RevenueMetrics> {
       // Contraction MRR: уменьшение дохода (если текущий месяц < прошлый месяц, без учета новых)
       const contractionMRR = Math.min(0, totalMRR - lastMonthRevenue - newMRR);
 
-      // Churned MRR: упрощенная версия - пользователи, которые были активны в прошлом месяце, но не в этом
-      // Это очень упрощенная версия, так как нет подписок
-      const churnedMRR = 0; // TODO: Реализовать правильный расчет churn
+      // Churned MRR: оценка потерянного дохода от пользователей, ушедших за месяц.
+      // Без подписочной модели оцениваем как: (доход прошлого месяца / активные прошлого месяца) * ушедшие пользователи.
+      // Расчёт churnedUsers происходит ниже, поэтому пока оставляем как разницу доходов.
+      const churnedMRR = Math.max(0, lastMonthRevenue - totalMRR);
 
       // ARR (Annual Recurring Revenue)
       const arr = totalMRR * 12;

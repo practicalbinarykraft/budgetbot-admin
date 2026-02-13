@@ -18,10 +18,10 @@ import {
   getFunnelAnalysis,
   getFeatureAdoption,
   getUserSegments,
-} from '../../../services/admin-analytics.service';
+} from '../../services/admin-analytics.service';
 
 // Mock services
-vi.mock('../../../services/admin-analytics.service', () => ({
+vi.mock('../../services/admin-analytics.service', () => ({
   getFunnelAnalysis: vi.fn(),
   getFeatureAdoption: vi.fn(),
   getUserSegments: vi.fn(),
@@ -35,7 +35,7 @@ const mockAdmin = {
   permissions: [],
 };
 
-vi.mock('../../../middleware/admin-auth.middleware', () => ({
+vi.mock('../../middleware/admin-auth.middleware', () => ({
   requireAdmin: (req: any, res: any, next: any) => {
     req.admin = mockAdmin;
     next();
@@ -43,7 +43,7 @@ vi.mock('../../../middleware/admin-auth.middleware', () => ({
   AdminRequest: {},
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

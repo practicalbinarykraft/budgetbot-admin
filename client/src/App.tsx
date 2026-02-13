@@ -25,6 +25,8 @@ import { PageLoading } from "@/components/loading-spinner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider } from "@/i18n";
+import { AdminAuthProvider, useAdmin } from "@/lib/admin-auth-context";
+import { Loader2 } from "lucide-react";
 
 // Lazy load pages
 const AdminLoginPage = lazy(() => import("@/pages/auth/login"));
@@ -37,36 +39,64 @@ const AdminAuditLogPage = lazy(() => import("@/pages/audit-log/index"));
 const AdminBroadcastsPage = lazy(() => import("@/pages/broadcasts/index"));
 const AdminSupportPage = lazy(() => import("@/pages/support/index"));
 
+/**
+ * Route guard — checks auth before rendering protected routes.
+ * Shows spinner while auth is loading, redirects to /login if not authenticated.
+ */
+function ProtectedRoutes() {
+  const { admin, isLoading } = useAdmin();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-50">
+        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
+  if (!admin) {
+    return <Redirect to="/login" />;
+  }
+
+  return (
+    <Switch>
+      <Route path="/dashboard" component={AdminDashboardPage} />
+      <Route path="/users/:id" component={AdminUserDetailPage} />
+      <Route path="/users" component={AdminUsersListPage} />
+      <Route path="/analytics" component={AdminAnalyticsPage} />
+      <Route path="/broadcasts" component={AdminBroadcastsPage} />
+      <Route path="/support" component={AdminSupportPage} />
+      <Route path="/system" component={AdminSystemMonitoringPage} />
+      <Route path="/audit-log" component={AdminAuditLogPage} />
+      <Route path="/">
+        <Redirect to="/dashboard" />
+      </Route>
+      <Route>
+        <Redirect to="/dashboard" />
+      </Route>
+    </Switch>
+  );
+}
+
 function App() {
   return (
     <TooltipProvider delayDuration={300}>
       <AdminQueryClientProvider>
         <I18nProvider>
-          <Suspense fallback={<PageLoading />}>
-            <Switch>
-              {/* Public routes */}
-              <Route path="/login" component={AdminLoginPage} />
-              
-              {/* Protected admin routes */}
-              <Route path="/dashboard" component={AdminDashboardPage} />
-              <Route path="/users/:id" component={AdminUserDetailPage} />
-              <Route path="/users" component={AdminUsersListPage} />
-              <Route path="/analytics" component={AdminAnalyticsPage} />
-              <Route path="/broadcasts" component={AdminBroadcastsPage} />
-              <Route path="/support" component={AdminSupportPage} />
-              <Route path="/system" component={AdminSystemMonitoringPage} />
-              <Route path="/audit-log" component={AdminAuditLogPage} />
-              
-              {/* Default redirect */}
-              <Route path="/" component={() => <Redirect to="/dashboard" />} />
-              
-              {/* 404 redirect */}
-              <Route>
-                <Redirect to="/dashboard" />
-              </Route>
-            </Switch>
-          </Suspense>
-          <Toaster />
+          <AdminAuthProvider>
+            <Suspense fallback={<PageLoading />}>
+              <Switch>
+                {/* Public route */}
+                <Route path="/login" component={AdminLoginPage} />
+
+                {/* All other routes require auth */}
+                <Route>
+                  <ProtectedRoutes />
+                </Route>
+              </Switch>
+            </Suspense>
+            <Toaster />
+          </AdminAuthProvider>
         </I18nProvider>
       </AdminQueryClientProvider>
     </TooltipProvider>

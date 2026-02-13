@@ -24,37 +24,37 @@ import { useTranslation } from "@/i18n/context";
 const navigationItems = [
   {
     nameKey: "admin.nav.dashboard",
-    href: "/admin/dashboard",
+    href: "/dashboard",
     icon: LayoutDashboard,
   },
   {
     nameKey: "admin.nav.users",
-    href: "/admin/users",
+    href: "/users",
     icon: Users,
   },
   {
     nameKey: "admin.nav.analytics",
-    href: "/admin/analytics",
+    href: "/analytics",
     icon: BarChart3,
   },
   {
     nameKey: "admin.nav.broadcasts",
-    href: "/admin/broadcasts",
+    href: "/broadcasts",
     icon: Send,
   },
   {
     nameKey: "admin.nav.support",
-    href: "/admin/support",
+    href: "/support",
     icon: MessageCircle,
   },
   {
     nameKey: "admin.nav.audit_log",
-    href: "/admin/audit-log",
+    href: "/audit-log",
     icon: Shield,
   },
   {
     nameKey: "admin.nav.system",
-    href: "/admin/system",
+    href: "/system",
     icon: Activity,
   },
 ];

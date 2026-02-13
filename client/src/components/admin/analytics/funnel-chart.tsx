@@ -91,7 +91,7 @@ export function FunnelChart() {
       avgTimeToNext: step.avgTimeToComplete ? step.avgTimeToComplete * 24 : step.avgTimeToNext || 0,
     }));
   } else {
-    console.error('Invalid funnel data format:', data);
+    if (import.meta.env.DEV) console.error('Invalid funnel data format:', data);
     return (
       <Card>
         <CardHeaderWithHelp

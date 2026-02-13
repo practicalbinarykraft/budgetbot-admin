@@ -1,16 +1,9 @@
 /**
  * Cohort Retention Heatmap Component Tests
- * 
- * Junior-Friendly Guide:
- * =====================
- * Тесты для компонента heatmap удержания когорт
- * 
- * Запуск:
- *   npm test client/src/components/admin/dashboard/__tests__/cohort-retention-heatmap.test.tsx
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CohortRetentionHeatmap } from '../cohort-retention-heatmap';
 import { adminApi } from '@/lib/admin/api/admin-api';
@@ -39,7 +32,7 @@ describe('CohortRetentionHeatmap', () => {
     vi.clearAllMocks();
   });
 
-  it('should render heatmap title', () => {
+  it('should render heatmap title', async () => {
     (adminApi.getCohortRetention as any).mockResolvedValue([]);
 
     render(
@@ -48,7 +41,9 @@ describe('CohortRetentionHeatmap', () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText('admin.dashboard.cohort_retention')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('admin.dashboard.cohort_retention')).toBeInTheDocument();
+    });
   });
 
   it('should render with provided cohorts prop', () => {

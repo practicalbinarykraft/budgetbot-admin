@@ -14,10 +14,10 @@ import request from 'supertest';
 import express from 'express';
 import session from 'express-session';
 import migrationRouter from '../migration.routes';
-import { backfillTransactionClassifications } from '../../../services/migration/transaction-classification-migration.service';
+import { backfillTransactionClassifications } from '../../services/migration/transaction-classification-migration.service';
 
 // Mock services
-vi.mock('../../../services/migration/transaction-classification-migration.service', () => ({
+vi.mock('../../services/migration/transaction-classification-migration.service', () => ({
   backfillTransactionClassifications: vi.fn(),
 }));
 
@@ -27,7 +27,7 @@ const mockUser = {
   email: 'user@example.com',
 };
 
-vi.mock('../../../middleware/auth-utils', () => ({
+vi.mock('../../middleware/auth-utils', () => ({
   withAuth: (handler: any) => {
     return async (req: any, res: any, next: any) => {
       req.user = mockUser;
@@ -36,7 +36,7 @@ vi.mock('../../../middleware/auth-utils', () => ({
   },
 }));
 
-vi.mock('../../../lib/logger', () => ({
+vi.mock('../../lib/logger', () => ({
   logError: vi.fn(),
 }));
 

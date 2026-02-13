@@ -1,14 +1,21 @@
 /**
  * Admin API Configuration
- * 
- * Junior-Friendly Guide:
- * =====================
- * Конфигурация для админ-API.
- * Базовый URL админ-сервера берется из переменной окружения VITE_ADMIN_API_URL.
- * 
- * Использование:
- *   import { ADMIN_API_URL } from './admin-config';
- *   fetch(`${ADMIN_API_URL}/api/auth/login`, ...)
+ *
+ * VITE_ADMIN_API_URL must be set at build time.
+ * In development: VITE_ADMIN_API_URL=http://localhost:3001
+ * In production: VITE_ADMIN_API_URL=https://admin-api.yourdomain.com
  */
 
-export const ADMIN_API_URL = import.meta.env.VITE_ADMIN_API_URL || 'http://localhost:3001';
+function getApiUrl(): string {
+  const url = import.meta.env.VITE_ADMIN_API_URL;
+  if (!url) {
+    if (import.meta.env.PROD) {
+      throw new Error('VITE_ADMIN_API_URL is not set. Build-time configuration required.');
+    }
+    // Only allow localhost fallback in development
+    return 'http://localhost:3001';
+  }
+  return url;
+}
+
+export const ADMIN_API_URL = getApiUrl();

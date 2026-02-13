@@ -23,6 +23,7 @@ export const AdminAuditAction = {
   USER_BLOCK: 'user.block',
   USER_UNBLOCK: 'user.unblock',
   USER_GRANT_CREDITS: 'user.grant_credits',
+  USER_NOTES_UPDATE: 'user.notes_update',
   BROADCAST_TEMPLATE_CREATE: 'broadcast.template_create',
 } as const;
 

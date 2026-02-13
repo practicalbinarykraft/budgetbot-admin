@@ -217,10 +217,8 @@ export interface UserDetails {
  */
 export async function getUserDetails(userId: number): Promise<UserDetails | null> {
   try {
-    console.error('[DEBUG] getUserDetails entry', { userId });
     // Получаем основную информацию о пользователе
     // Явно указываем поля, чтобы избежать ошибок с отсутствующими столбцами
-    console.error('[DEBUG] Before db.select users query', { userId });
     const [user] = await db
       .select({
         id: users.id,
@@ -235,7 +233,6 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    console.error('[DEBUG] After db.select users query', { userId, hasUser: !!user });
 
     if (!user) {
       return null;
@@ -286,11 +283,7 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
     // Получаем информацию о кредитах с обработкой ошибок
     let creditsBalance: { totalGranted: number; totalUsed: number; messagesRemaining: number };
     try {
-      console.error('[DEBUG] getUserDetails - Calling getCreditBalance for user:', userId);
       const balanceResult = await getCreditBalance(userId);
-      console.error('[DEBUG] getUserDetails balanceResult:', JSON.stringify(balanceResult));
-      console.error('[DEBUG] getUserDetails balanceResult type:', typeof balanceResult);
-      console.error('[DEBUG] getUserDetails balanceResult keys:', balanceResult ? Object.keys(balanceResult) : 'null');
       
       // Убеждаемся что результат валидный
       if (balanceResult && typeof balanceResult === 'object' && 'messagesRemaining' in balanceResult) {
@@ -300,7 +293,6 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
           messagesRemaining: Number(balanceResult.messagesRemaining) || 0,
         };
       } else {
-        console.error('[DEBUG] getUserDetails - Invalid balanceResult, using defaults');
         creditsBalance = {
           totalGranted: 0,
           totalUsed: 0,
@@ -308,8 +300,6 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
         };
       }
     } catch (error) {
-      console.error('[DEBUG] getUserDetails ERROR getting credits:', error);
-      console.error('[DEBUG] getUserDetails ERROR stack:', error instanceof Error ? error.stack : 'no stack');
       // Если не удалось получить кредиты, используем значения по умолчанию
       creditsBalance = {
         totalGranted: 0,
@@ -317,8 +307,19 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
         messagesRemaining: 0,
       };
     }
-    
-    console.error('[DEBUG] getUserDetails final creditsBalance:', JSON.stringify(creditsBalance));
+
+    // Получаем admin_notes (колонка может не существовать в некоторых окружениях)
+    let adminNotes = '';
+    try {
+      const notesResult = await db.execute(
+        sql`SELECT admin_notes FROM users WHERE id = ${userId}`
+      );
+      if (notesResult.rows?.[0]?.admin_notes) {
+        adminNotes = String(notesResult.rows[0].admin_notes);
+      }
+    } catch {
+      // Колонка admin_notes может отсутствовать — пропускаем
+    }
 
     const result = {
       id: user.id,
@@ -329,6 +330,7 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
       telegramFirstName: user.telegramFirstName,
       telegramPhotoUrl: user.telegramPhotoUrl,
       createdAt: user.createdAt,
+      adminNotes,
       stats: {
         transactionsCount: transactionsCountResult?.count || 0,
         walletsCount: walletsCountResult?.count || 0,
@@ -345,23 +347,8 @@ export async function getUserDetails(userId: number): Promise<UserDetails | null
         messagesRemaining: creditsBalance.messagesRemaining,
       },
     };
-    console.error('[DEBUG] getUserDetails returning result:', { 
-      userId,
-      hasStats: !!result.stats,
-      statsKeys: result.stats ? Object.keys(result.stats) : [],
-      hasCredits: !!result.credits,
-      creditsKeys: result.credits ? Object.keys(result.credits) : [],
-      creditsValue: result.credits,
-      creditsBalanceValue: creditsBalance
-    });
-    console.error('[DEBUG] getUserDetails full result JSON:', JSON.stringify(result, null, 2));
     return result;
   } catch (error) {
-    console.error('[DEBUG] Error in getUserDetails', { 
-      userId,
-      errorMessage: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack?.substring(0, 500) : undefined 
-    });
     logError('Failed to get user details', error as Error, { userId });
     throw error;
   }
@@ -482,10 +469,15 @@ export async function getUserTransactions(params: GetUserTransactionsParams): Pr
 
 /**
  * Timeline событий пользователя
+ *
+ * Джуниор-гайд:
+ * Собирает события из разных таблиц (users, transactions, wallets, categories,
+ * budgets, admin_audit_log), объединяет в один массив и сортирует по дате.
+ * Каждый тип события имеет свой type для иконки на фронтенде.
  */
 export interface UserTimelineEvent {
   id: number;
-  type: 'signup' | 'transaction' | 'wallet' | 'budget' | 'category' | 'login';
+  type: 'signup' | 'transaction' | 'wallet' | 'budget' | 'category' | 'admin_action' | 'credit';
   action: string;
   description: string;
   date: Date;
@@ -496,7 +488,7 @@ export async function getUserTimeline(userId: number, limit: number = 50): Promi
   try {
     const events: UserTimelineEvent[] = [];
 
-    // Событие регистрации
+    // 1. Событие регистрации
     const [user] = await db
       .select({ createdAt: users.createdAt })
       .from(users)
@@ -508,34 +500,12 @@ export async function getUserTimeline(userId: number, limit: number = 50): Promi
         id: 0,
         type: 'signup',
         action: 'signup',
-        description: 'User registered',
+        description: 'Регистрация пользователя',
         date: user.createdAt,
       });
     }
 
-    // Первая транзакция
-    const [firstTransaction] = await db
-      .select()
-      .from(transactions)
-      .where(eq(transactions.userId, userId))
-      .orderBy(asc(transactions.date))
-      .limit(1);
-
-    if (firstTransaction) {
-      events.push({
-        id: firstTransaction.id,
-        type: 'transaction',
-        action: 'first_transaction',
-        description: `First ${firstTransaction.type}: ${firstTransaction.description}`,
-        date: new Date(firstTransaction.date),
-        metadata: {
-          amount: firstTransaction.amountUsd,
-          type: firstTransaction.type,
-        },
-      });
-    }
-
-    // Последние транзакции (для timeline)
+    // 2. Последние транзакции
     const recentTransactions = await db
       .select()
       .from(transactions)
@@ -543,12 +513,12 @@ export async function getUserTimeline(userId: number, limit: number = 50): Promi
       .orderBy(desc(transactions.date))
       .limit(limit);
 
-    recentTransactions.forEach(t => {
+    for (const t of recentTransactions) {
       events.push({
         id: t.id,
         type: 'transaction',
         action: 'transaction_created',
-        description: `${t.type}: ${t.description} - ${t.amountUsd} USD`,
+        description: `${t.type}: ${t.description || 'Без описания'}`,
         date: new Date(t.date),
         metadata: {
           amount: t.amountUsd,
@@ -556,9 +526,123 @@ export async function getUserTimeline(userId: number, limit: number = 50): Promi
           category: t.category,
         },
       });
-    });
+    }
 
-    // Сортируем по дате (новые сначала)
+    // 3. Создание кошельков (если таблица существует)
+    try {
+      const userWallets = await db
+        .select({ id: wallets.id, name: wallets.name, createdAt: wallets.createdAt })
+        .from(wallets)
+        .where(eq(wallets.userId, userId))
+        .orderBy(desc(wallets.createdAt))
+        .limit(10);
+
+      for (const w of userWallets) {
+        events.push({
+          id: w.id,
+          type: 'wallet',
+          action: 'wallet_created',
+          description: `Создан кошелёк: ${w.name}`,
+          date: w.createdAt,
+        });
+      }
+    } catch {
+      // Таблица wallets может не существовать — пропускаем
+    }
+
+    // 4. Создание категорий (если таблица существует)
+    try {
+      const userCategories = await db
+        .select({ id: categories.id, name: categories.name, createdAt: categories.createdAt })
+        .from(categories)
+        .where(eq(categories.userId, userId))
+        .orderBy(desc(categories.createdAt))
+        .limit(10);
+
+      for (const c of userCategories) {
+        events.push({
+          id: c.id,
+          type: 'category',
+          action: 'category_created',
+          description: `Создана категория: ${c.name}`,
+          date: c.createdAt,
+        });
+      }
+    } catch {
+      // Таблица categories может не существовать — пропускаем
+    }
+
+    // 5. Создание бюджетов (если таблица существует)
+    try {
+      const userBudgets = await db
+        .select({ id: budgets.id, createdAt: budgets.createdAt })
+        .from(budgets)
+        .where(eq(budgets.userId, userId))
+        .orderBy(desc(budgets.createdAt))
+        .limit(10);
+
+      for (const b of userBudgets) {
+        events.push({
+          id: b.id,
+          type: 'budget',
+          action: 'budget_created',
+          description: 'Создан бюджет',
+          date: b.createdAt,
+        });
+      }
+    } catch {
+      // Таблица budgets может не существовать — пропускаем
+    }
+
+    // 6. Действия админов над этим пользователем (из audit log)
+    try {
+      const adminActions = await db.execute(sql`
+        SELECT id, action, changes, created_at
+        FROM admin_audit_log
+        WHERE entity_type = 'user' AND entity_id = ${String(userId)}
+        ORDER BY created_at DESC
+        LIMIT 20
+      `);
+
+      for (const row of (adminActions.rows || [])) {
+        events.push({
+          id: Number(row.id),
+          type: 'admin_action',
+          action: String(row.action),
+          description: `Действие админа: ${String(row.action)}`,
+          date: new Date(String(row.created_at)),
+          metadata: row.changes ? (typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes) : undefined,
+        });
+      }
+    } catch {
+      // Таблица admin_audit_log может не существовать — пропускаем
+    }
+
+    // 7. Кредитные операции
+    try {
+      const creditOps = await db.execute(sql`
+        SELECT id, type, amount, description, created_at
+        FROM credit_transactions
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+        LIMIT 20
+      `);
+
+      for (const row of (creditOps.rows || [])) {
+        events.push({
+          id: Number(row.id),
+          type: 'credit',
+          action: String(row.type),
+          description: `Кредиты: ${row.description || row.type} (${row.amount})`,
+          date: new Date(String(row.created_at)),
+          metadata: { amount: row.amount, type: row.type },
+        });
+      }
+    } catch {
+      // Таблица credit_transactions может не существовать — пропускаем
+    }
+
+    // Сортируем по дате (новые сначала) и обрезаем до limit
     events.sort((a, b) => b.date.getTime() - a.date.getTime());
 
     return events.slice(0, limit);

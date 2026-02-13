@@ -19,18 +19,18 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { requireAdmin, AdminRequest } from '../../middleware/admin-auth.middleware';
+import { requireAdmin, AdminRequest } from '../middleware/admin-auth.middleware';
 import {
   getSupportChatsList,
   getChatMessages,
   sendSupportMessage,
   updateChatStatus,
   markMessagesAsRead,
-} from '../../services/admin-support.service';
-import { logAdminAction } from '../../services/admin-audit-log.service';
-import { getErrorMessage } from '../../lib/errors';
-import { getAdminT } from '../../lib/admin-i18n';
-import { AdminAuditAction, AdminAuditEntityType } from '../../lib/admin-audit-constants';
+} from '../services/admin-support.service';
+import { logAdminAction } from '../services/admin-audit-log.service';
+import { getErrorMessage } from '../lib/errors';
+import { getAdminT } from '../lib/admin-i18n';
+import { AdminAuditAction, AdminAuditEntityType } from '../lib/admin-audit-constants';
 import { z } from 'zod';
 
 const router = Router();

@@ -29,6 +29,10 @@ vi.mock('@/i18n/context', () => ({
   }),
 }));
 
+vi.mock('@/components/admin/layout/AdminLayout', () => ({
+  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
 vi.mock('@/hooks/use-toast', () => ({
   useToast: () => ({
     toast: vi.fn(),

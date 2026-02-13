@@ -47,10 +47,11 @@ export function MRRWaterfallChart() {
   if (!revenueMetrics) return null;
 
   const { newMRR, expansionMRR, contractionMRR, churnedMRR } = revenueMetrics.mrr;
+  // contractionMRR приходит отрицательным с бэкенда — показываем абсолютное значение
   const data = [
     { name: "New MRR", value: newMRR, color: "#10b981" }, // Green
     { name: "Expansion", value: expansionMRR, color: "#3b82f6" }, // Blue
-    { name: "Contraction", value: contractionMRR, color: "#f59e0b" }, // Amber
+    { name: "Contraction", value: Math.abs(contractionMRR), color: "#f59e0b" }, // Amber
     { name: "Churned", value: churnedMRR, color: "#ef4444" }, // Red
   ];
 

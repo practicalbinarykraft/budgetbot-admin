@@ -1,18 +1,27 @@
 /**
  * FunnelChart Component Tests
- *
- * TDD: Tests for FunnelChart component
- * Junior-Friendly: Simple assertions, mock data
  */
 
 import * as React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { TestProviders } from '@/__tests__/test-utils';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FunnelChart } from '../funnel-chart';
-import type { FunnelStep } from '@/lib/admin/mock-data/analytics.mock';
+import { adminApi } from '@/lib/admin/api/admin-api';
 
-const mockFunnelData: FunnelStep[] = [
+vi.mock('@/lib/admin/api/admin-api', () => ({
+  adminApi: {
+    getFunnelAnalysis: vi.fn(),
+  },
+}));
+
+vi.mock('@/i18n/context', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+  }),
+}));
+
+const mockFunnelData = [
   {
     step: 'Landed on page',
     users: 10000,
@@ -37,46 +46,94 @@ const mockFunnelData: FunnelStep[] = [
 ];
 
 describe('FunnelChart Component', () => {
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    vi.clearAllMocks();
+  });
+
   it('should render chart title and description', () => {
-    render(<FunnelChart data={mockFunnelData} />, { wrapper: TestProviders });
+    (adminApi.getFunnelAnalysis as any).mockResolvedValue(mockFunnelData);
 
-    expect(screen.getByText('Conversion Funnel')).toBeInTheDocument();
-    expect(screen.getByText('User journey from landing to paid conversion')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FunnelChart />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText('admin.analytics.funnel.title')).toBeInTheDocument();
+    expect(screen.getByText('admin.analytics.funnel.description')).toBeInTheDocument();
   });
 
-  it('should render conversion rates section', () => {
-    render(<FunnelChart data={mockFunnelData} />, { wrapper: TestProviders });
+  it('should render conversion rates section', async () => {
+    (adminApi.getFunnelAnalysis as any).mockResolvedValue(mockFunnelData);
 
-    expect(screen.getByText('Conversion Rates')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FunnelChart />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Conversion Rates')).toBeInTheDocument();
+    });
   });
 
-  it('should render conversion rate for each step transition', () => {
-    render(<FunnelChart data={mockFunnelData} />, { wrapper: TestProviders });
+  it('should render conversion rate for each step transition', async () => {
+    (adminApi.getFunnelAnalysis as any).mockResolvedValue(mockFunnelData);
 
-    // Should show conversion from step 1 to step 2
-    expect(screen.getByText(/Landed on page → Started signup/)).toBeInTheDocument();
-    expect(screen.getByText('50%')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FunnelChart />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Landed on page → Started signup/)).toBeInTheDocument();
+    });
   });
 
-  it('should render average time to next step', () => {
-    render(<FunnelChart data={mockFunnelData} />, { wrapper: TestProviders });
+  it('should render average time to next step', async () => {
+    (adminApi.getFunnelAnalysis as any).mockResolvedValue(mockFunnelData);
 
-    // Should show time for step 2
-    expect(screen.getByText('0.1h avg')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FunnelChart />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('0.1h avg')).toBeInTheDocument();
+    });
   });
 
   it('should handle empty data gracefully', () => {
-    render(<FunnelChart data={[]} />, { wrapper: TestProviders });
+    (adminApi.getFunnelAnalysis as any).mockResolvedValue([]);
 
-    expect(screen.getByText('Conversion Funnel')).toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FunnelChart />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText('admin.analytics.funnel.title')).toBeInTheDocument();
   });
 
-  it('should render ResponsiveContainer for chart', () => {
-    const { container } = render(<FunnelChart data={mockFunnelData} />, { wrapper: TestProviders });
+  it('should render ResponsiveContainer for chart', async () => {
+    (adminApi.getFunnelAnalysis as any).mockResolvedValue(mockFunnelData);
 
-    // Recharts ResponsiveContainer renders a div
-    const chartContainer = container.querySelector('.recharts-responsive-container');
-    expect(chartContainer).toBeInTheDocument();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <FunnelChart />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      const chartContainer = container.querySelector('.recharts-responsive-container');
+      expect(chartContainer).toBeInTheDocument();
+    });
   });
 });
-

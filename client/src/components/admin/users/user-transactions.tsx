@@ -103,17 +103,13 @@ export function UserTransactions({ userId }: UserTransactionsProps) {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Failed to export statement:', error);
+      if (import.meta.env.DEV) console.error('Failed to export statement:', error);
       alert(t('admin.user_transactions.export_failed'));
     }
   };
 
-  const handleOpenReceipt = (transactionId: number) => {
-    // TODO: Open receipt in modal or new tab
-    // For now, just log - will be implemented with real API
-    console.log('Open receipt for transaction:', transactionId);
-    // In real implementation:
-    // window.open(`/api/admin/users/${userId}/transactions/${transactionId}/receipt`, '_blank');
+  const handleOpenReceipt = (_transactionId: number) => {
+    // Not yet implemented — will open receipt in modal
   };
 
   return (

@@ -27,6 +27,14 @@ vi.mock('@/i18n/context', () => ({
   }),
 }));
 
+vi.mock('@/components/admin/layout/AdminLayout', () => ({
+  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@/lib/admin-config', () => ({
+  ADMIN_API_URL: 'http://localhost:3001',
+}));
+
 describe('AdminUsersListPage', () => {
   let queryClient: QueryClient;
 
@@ -54,7 +62,8 @@ describe('AdminUsersListPage', () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText('admin.users.title')).toBeInTheDocument();
+    const titles = screen.getAllByText('admin.users.title');
+    expect(titles.length).toBeGreaterThanOrEqual(1);
   });
 
   it('should render users table when data loaded', async () => {
@@ -94,8 +103,8 @@ describe('AdminUsersListPage', () => {
       </QueryClientProvider>
     );
 
-    // Should show loading skeletons
-    const skeletons = document.querySelectorAll('[class*="skeleton"]');
+    // Should show loading skeletons (Skeleton component uses animate-pulse class)
+    const skeletons = document.querySelectorAll('[class*="animate-pulse"]');
     expect(skeletons.length).toBeGreaterThan(0);
   });
 });
