@@ -191,7 +191,9 @@ export default function AdminSystemMonitoringPage() {
                       <div>
                         <div className="font-medium capitalize">{jobName.replace(/([A-Z])/g, ' $1').trim()}</div>
                         <div className="text-sm text-gray-500">
-                          {t('admin.system.metrics.last_run', { date: new Date(job.lastRun).toLocaleString() })}
+                          {job.lastRun && !isNaN(new Date(job.lastRun).getTime())
+                            ? t('admin.system.metrics.last_run', { date: new Date(job.lastRun).toLocaleString() })
+                            : t('admin.system.metrics.never_run', { defaultValue: 'Last run: Never' })}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
