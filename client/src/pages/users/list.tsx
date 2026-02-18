@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, ArrowLeft, ArrowRight } from "lucide-react";
 import { adminApi } from "@/lib/admin/api/admin-api";
+import { ADMIN_API_URL } from "@/lib/admin-config";
 import { adminQueryKeys } from "@/lib/admin/api/admin-query-keys";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +79,10 @@ export default function AdminUsersListPage() {
       case 'inactive': return 'secondary';
       case 'blocked': return 'destructive';
       case 'churned': return 'outline';
+      case 'unknown':
+      case undefined:
+      case null:
+        return 'outline';
       default: return 'secondary';
     }
   };
@@ -88,6 +93,10 @@ export default function AdminUsersListPage() {
       case 'starter': return 'secondary';
       case 'byok': return 'outline';
       case 'free': return 'outline';
+      case 'unknown':
+      case undefined:
+      case null:
+        return 'outline';
       default: return 'secondary';
     }
   };
@@ -103,7 +112,9 @@ export default function AdminUsersListPage() {
               {t('admin.users.description')}
             </p>
           </div>
-          <Button>{t('admin.users.export_csv')}</Button>
+          <Button onClick={() => {
+            window.open(`${ADMIN_API_URL}/api/users/export`, '_blank');
+          }}>{t('admin.users.export_csv')}</Button>
         </div>
 
         {/* Filters and Search */}
@@ -241,13 +252,13 @@ export default function AdminUsersListPage() {
                           <TableCell>{user.email}</TableCell>
                           <TableCell>{user.telegram?.username ? `@${user.telegram.username}` : 'N/A'}</TableCell>
                           <TableCell>
-                            <Badge variant={getStatusBadgeVariant(user.status)}>
-                              {t(`admin.status.${user.status}`)}
+                            <Badge variant={getStatusBadgeVariant(user.status || 'unknown')}>
+                              {user.status ? t(`admin.status.${user.status}`) : 'N/A'}
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Badge variant={getPlanBadgeVariant(user.plan)}>
-                              {t(`admin.plan.${user.plan}`)}
+                            <Badge variant={getPlanBadgeVariant(user.plan || 'unknown')}>
+                              {user.plan ? t(`admin.plan.${user.plan}`) : 'N/A'}
                             </Badge>
                           </TableCell>
                           <TableCell>{formatDate(user.lastActiveAt)}</TableCell>
